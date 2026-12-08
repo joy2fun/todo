@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\EndpointController;
+use App\Http\Controllers\PlaylistController;
 use App\Livewire\TodoDashboard;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
@@ -20,6 +21,9 @@ use Symfony\Component\HttpFoundation\Response;
 Route::get('/', TodoDashboard::class)
     ->name('todos')
     ->middleware('auth');
+
+Route::get('/playlists/{playlist}/player', [PlaylistController::class, 'player'])
+    ->name('playlists.player');
 
 Route::any('/echo', function (Request $request) {
     Log::warning('echo received', [

@@ -1,6 +1,7 @@
 {
     "agents": [
-        "opencode"
+        "opencode",
+        "pi"
     ],
     "cloud": false,
     "guidelines": true,
