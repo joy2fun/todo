@@ -2,11 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Pages\VideoClipSearch;
 use App\Models\TranscriptSegment;
+use App\Models\TranscriptWord;
 use App\Models\User;
 use App\Models\Video;
 use Filament\Panel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
 use Mockery;
 use Tests\TestCase;
 
@@ -94,5 +97,69 @@ class VideoClipPlayerTest extends TestCase
             ->assertDontSee('class="hidden grid grid-cols-1', false)
             ->assertDontSee('Enter a keyword above to start searching.', false)
             ->assertDontSee('No clips found for', false);
+    }
+
+    public function test_player_ui_finds_segments_through_transcript_words(): void
+    {
+        /** @var User $user */
+        $user = User::factory()->create();
+        $video = Video::create([
+            's3_key' => 'clip.mp4',
+            'title' => 'Test clip',
+            'duration_ms' => 60000,
+        ]);
+
+        $segment = TranscriptSegment::create([
+            'video_id' => $video->id,
+            'start_ms' => 1000,
+            'end_ms' => 5000,
+            'text' => 'an unrelated transcript segment',
+        ]);
+
+        TranscriptWord::create([
+            'video_id' => $video->id,
+            'segment_id' => $segment->id,
+            'word' => 'Bruno!',
+            'normalized_word' => 'bruno',
+            'start_ms' => 2000,
+            'end_ms' => 2500,
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('video-player', ['keyword' => 'bruno']))
+            ->assertOk()
+            ->assertSee('Results for', false)
+            ->assertDontSee('No clips found for', false);
+    }
+
+    public function test_filament_clip_search_returns_scout_backed_clip_params(): void
+    {
+        /** @var User $user */
+        $user = User::factory()->create();
+        $video = Video::create([
+            's3_key' => 'clip.mp4',
+            'title' => 'Test clip',
+            'duration_ms' => 60000,
+        ]);
+
+        TranscriptSegment::create([
+            'video_id' => $video->id,
+            'start_ms' => 1000,
+            'end_ms' => 5000,
+            'text' => 'a searchable transcript segment',
+        ]);
+
+        $this->actingAs($user);
+
+        Livewire::test(VideoClipSearch::class)
+            ->fillForm(['keyword' => 'searchable'])
+            ->call('search')
+            ->assertSet('params', [[
+                'url' => $video->url,
+                'start' => 1.0,
+                'end' => 5.0,
+                'title' => 'Test clip',
+                'description' => 'a searchable transcript segment',
+            ]]);
     }
 }

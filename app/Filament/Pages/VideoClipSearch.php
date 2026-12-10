@@ -2,8 +2,7 @@
 
 namespace App\Filament\Pages;
 
-use App\Models\TranscriptSegment;
-use App\Models\TranscriptWord;
+use App\Services\VideoClipSearchService;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\TextInput;
@@ -13,7 +12,6 @@ use Filament\Schemas\Components\Form;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
-use Illuminate\Support\Str;
 use UnitEnum;
 
 class VideoClipSearch extends Page
@@ -64,59 +62,12 @@ class VideoClipSearch extends Page
             ->statePath('data');
     }
 
-    public function search(): void
+    public function search(VideoClipSearchService $searchService): void
     {
         $keyword = trim($this->form->getState()['keyword'] ?? '');
 
-        if ($keyword === '') {
-            $this->params = [];
-            $this->dispatch('clip-params-updated', params: []);
-
-            return;
-        }
-
-        $normalizedKeyword = $this->normalize($keyword);
-
-        $segmentIdsFromWords = TranscriptWord::query()
-            ->whereNotNull('segment_id')
-            ->where(function ($query) use ($keyword, $normalizedKeyword): void {
-                $query->where('word', 'like', '%'.$this->escapeLike($keyword).'%')
-                    ->orWhere('normalized_word', 'like', '%'.$this->escapeLike($normalizedKeyword).'%');
-            })
-            ->pluck('segment_id')
-            ->unique();
-
-        $segments = TranscriptSegment::query()
-            ->with('video')
-            ->where(function ($query) use ($keyword, $segmentIdsFromWords): void {
-                $query->where('text', 'like', '%'.$this->escapeLike($keyword).'%')
-                    ->orWhereIn('id', $segmentIdsFromWords);
-            })
-            ->orderBy('video_id')
-            ->orderBy('start_ms')
-            ->get();
-
-        $this->params = $segments
-            ->map(fn (TranscriptSegment $segment): array => [
-                'url' => $segment->video->url,
-                'start' => round($segment->start_ms / 1000, 3),
-                'end' => round($segment->end_ms / 1000, 3),
-                'title' => $segment->video->title,
-                'description' => $segment->text,
-            ])
-            ->values()
-            ->all();
+        $this->params = $searchService->search($keyword);
 
         $this->dispatch('clip-params-updated', params: $this->params);
-    }
-
-    private function normalize(string $value): string
-    {
-        return Str::lower(preg_replace('/[^\p{L}\p{N}]+/u', '', $value) ?? '');
-    }
-
-    private function escapeLike(string $value): string
-    {
-        return addcslashes($value, '%_\\');
     }
 }
