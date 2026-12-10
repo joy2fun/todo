@@ -47,6 +47,11 @@
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col antialiased selection:bg-rose-500 selection:text-white">
 
+  @php
+    $hasKeyword = $keyword !== '';
+    $hasResults = count($params) > 0;
+  @endphp
+
   <header class="border-b border-slate-800/80 bg-slate-900/60 backdrop-blur-md sticky top-0 z-10">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
       <div class="flex items-center gap-3">
@@ -74,13 +79,15 @@
         </button>
       </form>
 
-      <label class="hidden sm:inline-flex items-center gap-2.5 cursor-pointer select-none bg-slate-800/70 hover:bg-slate-800 px-3.5 py-2 rounded-xl border border-slate-700/60 transition-colors">
-        <span class="text-xs sm:text-sm font-medium text-slate-300">Auto-Next</span>
-        <div class="relative">
-          <input type="checkbox" id="auto-advance-toggle" class="sr-only peer" checked>
-          <div class="w-9 h-5 bg-slate-700 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-rose-500"></div>
-        </div>
-      </label>
+      <div class="{{ $hasResults ? '' : 'hidden' }}">
+        <label class="hidden sm:inline-flex items-center gap-2.5 cursor-pointer select-none bg-slate-800/70 hover:bg-slate-800 px-3.5 py-2 rounded-xl border border-slate-700/60 transition-colors">
+          <span class="text-xs sm:text-sm font-medium text-slate-300">Auto-Next</span>
+          <div class="relative">
+            <input type="checkbox" id="auto-advance-toggle" class="sr-only peer" checked>
+            <div class="w-9 h-5 bg-slate-700 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-rose-500"></div>
+          </div>
+        </label>
+      </div>
     </div>
   </header>
 
@@ -91,14 +98,32 @@
       <button onclick="hideStatusBanner()" class="text-amber-300 hover:text-white ml-4 font-medium">Dismiss</button>
     </div>
 
-    @if($keyword !== '')
+    @if($hasKeyword)
       <div class="mb-4 text-sm text-slate-400">
-        Results for <span class="text-rose-400 font-semibold">"{{ $keyword }}"</span> —
-        <span class="font-mono">{{ count($params) }}</span> clip(s)
+        @if($hasResults)
+          Results for <span class="text-rose-400 font-semibold">"{{ $keyword }}"</span> —
+          <span class="font-mono">{{ count($params) }}</span> clip(s)
+        @else
+          No clips found for <span class="text-rose-400 font-semibold">"{{ $keyword }}"</span>
+        @endif
       </div>
     @endif
 
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+    @unless($hasResults)
+      <div class="mb-6 rounded-2xl border border-slate-800 bg-slate-900/90 px-6 py-12 text-center shadow-lg">
+        <div class="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-rose-500/15 text-rose-400">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/>
+          </svg>
+        </div>
+        <h2 class="text-lg font-semibold text-white">{{ $hasKeyword ? 'No matching clips' : 'Search clips to begin' }}</h2>
+        <p class="mt-1 text-sm text-slate-400">
+          {{ $hasKeyword ? 'Try a different keyword or check the spelling.' : 'Enter a keyword above to start searching.' }}
+        </p>
+      </div>
+    @endunless
+
+    <div class="{{ $hasResults ? '' : 'hidden' }} grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
 
       <div class="lg:col-span-7 xl:col-span-8 flex flex-col gap-5">
 

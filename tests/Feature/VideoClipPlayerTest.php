@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\TranscriptSegment;
 use App\Models\User;
+use App\Models\Video;
 use Filament\Panel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Mockery;
@@ -39,5 +41,58 @@ class VideoClipPlayerTest extends TestCase
         $this->actingAs($user)
             ->get(route('video-player'))
             ->assertForbidden();
+    }
+
+    public function test_player_ui_is_hidden_when_no_keyword_is_provided(): void
+    {
+        /** @var User $user */
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->get(route('video-player'))
+            ->assertOk()
+            ->assertSee('class="hidden grid grid-cols-1', false)
+            ->assertSee('Enter a keyword above to start searching.', false)
+            ->assertDontSee('Results for', false);
+    }
+
+    public function test_player_ui_is_hidden_when_keyword_has_no_results(): void
+    {
+        /** @var User $user */
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->get(route('video-player', ['keyword' => 'missing-keyword']))
+            ->assertOk()
+            ->assertSee('class="hidden grid grid-cols-1', false)
+            ->assertSee('No clips found for', false)
+            ->assertSee('Try a different keyword or check the spelling.', false);
+    }
+
+    public function test_player_ui_is_visible_when_keyword_has_results(): void
+    {
+        /** @var User $user */
+        $user = User::factory()->create();
+
+        $video = Video::create([
+            's3_key' => 'clip.mp4',
+            'title' => 'Test clip',
+            'duration_ms' => 60000,
+        ]);
+
+        TranscriptSegment::create([
+            'video_id' => $video->id,
+            'start_ms' => 1000,
+            'end_ms' => 5000,
+            'text' => 'a searchable transcript segment',
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('video-player', ['keyword' => 'searchable']))
+            ->assertOk()
+            ->assertSee('Results for', false)
+            ->assertDontSee('class="hidden grid grid-cols-1', false)
+            ->assertDontSee('Enter a keyword above to start searching.', false)
+            ->assertDontSee('No clips found for', false);
     }
 }
