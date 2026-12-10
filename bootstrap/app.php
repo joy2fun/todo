@@ -13,7 +13,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->trustProxies('*');
+        $middleware->trustProxies(at: env('TRUSTED_PROXIES', '*'));
 
         $middleware->redirectGuestsTo(fn () => route('filament.chiao.auth.login'));
     })

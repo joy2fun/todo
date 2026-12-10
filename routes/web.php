@@ -2,7 +2,9 @@
 
 use App\Http\Controllers\EndpointController;
 use App\Http\Controllers\PlaylistController;
+use App\Http\Controllers\VideoClipPlayerController;
 use App\Livewire\TodoDashboard;
+use Filament\Http\Middleware\Authenticate as FilamentAuthenticate;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -24,6 +26,10 @@ Route::get('/', TodoDashboard::class)
 
 Route::get('/playlists/{playlist}/player', [PlaylistController::class, 'player'])
     ->name('playlists.player');
+
+Route::get('/video-clips', [VideoClipPlayerController::class, 'index'])
+    ->name('video-player')
+    ->middleware(FilamentAuthenticate::class);
 
 Route::any('/echo', function (Request $request) {
     Log::warning('echo received', [
