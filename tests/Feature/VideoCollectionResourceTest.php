@@ -2,11 +2,18 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Pages\VideoClipSearch;
+use App\Filament\Resources\Playlists\PlaylistResource;
 use App\Filament\Resources\VideoCollections\Pages\CreateVideoCollection;
+use App\Filament\Resources\VideoCollections\Pages\EditVideoCollection;
 use App\Filament\Resources\VideoCollections\Pages\ListVideoCollections;
+use App\Filament\Resources\VideoCollections\VideoCollectionResource;
 use App\Models\User;
 use App\Models\Video;
 use App\Models\VideoCollection;
+use Filament\Actions\Testing\TestAction;
+use Filament\Facades\Filament;
+use Filament\Navigation\NavigationGroup;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
@@ -64,5 +71,32 @@ class VideoCollectionResourceTest extends TestCase
             ])
             ->call('create')
             ->assertHasFormErrors(['path' => 'unique']);
+    }
+
+    public function test_delete_actions_are_not_available(): void
+    {
+        $collection = VideoCollection::factory()->create();
+
+        Livewire::test(EditVideoCollection::class, ['record' => $collection->getKey()])
+            ->assertActionDoesNotExist('delete');
+
+        Livewire::test(ListVideoCollections::class)
+            ->assertActionDoesNotExist(TestAction::make('delete')->table()->bulk());
+    }
+
+    public function test_video_navigation_items_are_grouped_together(): void
+    {
+        $this->assertSame('Videos', VideoCollectionResource::getNavigationGroup());
+        $this->assertSame('Videos', PlaylistResource::getNavigationGroup());
+        $this->assertSame('Videos', VideoClipSearch::getNavigationGroup());
+
+        $group = collect(Filament::getPanel('chiao')->getNavigationGroups())
+            ->first(fn (NavigationGroup|string $registeredGroup): bool => $registeredGroup instanceof NavigationGroup
+                && $registeredGroup->getLabel() === 'Videos');
+
+        $this->assertInstanceOf(NavigationGroup::class, $group);
+        $this->assertNull($group->getIcon());
+
+        $this->get(route('filament.chiao.pages.dashboard'))->assertOk();
     }
 }

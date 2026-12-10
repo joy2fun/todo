@@ -14,12 +14,17 @@ use Filament\Schemas\Schema;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Str;
+use UnitEnum;
 
 class VideoClipSearch extends Page
 {
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedVideoCamera;
 
     protected static ?string $navigationLabel = 'Video Clips';
+
+    protected static string|UnitEnum|null $navigationGroup = 'Videos';
+
+    protected static ?int $navigationSort = 3;
 
     protected static ?string $title = 'Video Clip Search';
 
