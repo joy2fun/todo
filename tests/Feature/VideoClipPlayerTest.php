@@ -2,14 +2,14 @@
 
 namespace Tests\Feature;
 
-use App\Filament\Pages\VideoClipSearch;
 use App\Models\TranscriptSegment;
 use App\Models\TranscriptWord;
 use App\Models\User;
 use App\Models\Video;
+use Filament\Facades\Filament;
+use Filament\Navigation\NavigationItem;
 use Filament\Panel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Livewire\Livewire;
 use Mockery;
 use Tests\TestCase;
 
@@ -182,34 +182,12 @@ class VideoClipPlayerTest extends TestCase
             ->assertDontSee('No clips found for', false);
     }
 
-    public function test_filament_clip_search_returns_scout_backed_clip_params(): void
+    public function test_video_clips_navigation_item_links_to_the_player(): void
     {
-        /** @var User $user */
-        $user = User::factory()->create();
-        $video = Video::create([
-            's3_key' => 'clip.mp4',
-            'title' => 'Test clip',
-            'duration_ms' => 60000,
-        ]);
+        $item = collect(Filament::getPanel('chiao')->getNavigationItems())
+            ->first(fn (NavigationItem $item): bool => $item->getLabel() === 'Video Clips');
 
-        TranscriptSegment::create([
-            'video_id' => $video->id,
-            'start_ms' => 1000,
-            'end_ms' => 5000,
-            'text' => 'a searchable transcript segment',
-        ]);
-
-        $this->actingAs($user);
-
-        Livewire::test(VideoClipSearch::class)
-            ->fillForm(['keyword' => 'searchable'])
-            ->call('search')
-            ->assertSet('params', [[
-                'url' => $video->url,
-                'start' => 1.0,
-                'end' => 5.0,
-                'title' => 'Test clip',
-                'description' => 'a searchable transcript segment',
-            ]]);
+        $this->assertNotNull($item);
+        $this->assertSame(route('video-player'), $item->getUrl());
     }
 }

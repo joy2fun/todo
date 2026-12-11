@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Filament\Pages\VideoClipSearch;
 use App\Filament\Resources\Playlists\PlaylistResource;
 use App\Filament\Resources\VideoCollections\Pages\CreateVideoCollection;
 use App\Filament\Resources\VideoCollections\Pages\EditVideoCollection;
@@ -88,7 +87,6 @@ class VideoCollectionResourceTest extends TestCase
     {
         $this->assertSame('Videos', VideoCollectionResource::getNavigationGroup());
         $this->assertSame('Videos', PlaylistResource::getNavigationGroup());
-        $this->assertSame('Videos', VideoClipSearch::getNavigationGroup());
 
         $group = collect(Filament::getPanel('chiao')->getNavigationGroups())
             ->first(fn (NavigationGroup|string $registeredGroup): bool => $registeredGroup instanceof NavigationGroup
