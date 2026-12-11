@@ -4,9 +4,13 @@ namespace Tests\Feature;
 
 use App\Filament\Resources\Playlists\Pages\CreatePlaylist;
 use App\Filament\Resources\Playlists\Pages\EditPlaylist;
+use App\Filament\Resources\Playlists\Schemas\PlaylistForm;
 use App\Models\Clip;
 use App\Models\Playlist;
 use App\Models\User;
+use Filament\Forms\Components\Repeater;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -150,6 +154,56 @@ class PlaylistTest extends TestCase
             'id' => $playlist->id,
             'title' => 'Updated Title',
         ]);
+    }
+
+    public function test_playlist_form_sections_span_full_width(): void
+    {
+        $schema = PlaylistForm::configure(Schema::make());
+
+        $sections = array_values(array_filter(
+            $schema->getComponents(),
+            fn ($component): bool => $component instanceof Section,
+        ));
+
+        $this->assertCount(2, $sections);
+
+        foreach ($sections as $section) {
+            $this->assertSame('full', $section->getColumnSpan('default'));
+        }
+    }
+
+    public function test_clip_fields_are_compact(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $playlist = Playlist::factory()->create();
+
+        $livewire = Livewire::test(EditPlaylist::class, ['record' => $playlist->id])->instance();
+
+        $repeater = $livewire->getSchemaComponent('form.clips');
+
+        $this->assertInstanceOf(Repeater::class, $repeater);
+        $this->assertSame(12, $repeater->getColumns('lg'));
+
+        $expectedSpans = [
+            'video_id' => 2,
+            'title' => 3,
+            'start' => 1,
+            'end' => 1,
+            'description' => 5,
+        ];
+
+        foreach ($repeater->getChildComponents() as $field) {
+            $this->assertTrue($field->isLabelHidden(), $field->getName());
+            $this->assertSame($expectedSpans[$field->getName()], $field->getColumnSpan('lg'), $field->getName());
+        }
+
+        $description = array_values(array_filter(
+            $repeater->getChildComponents(),
+            fn ($field): bool => $field->getName() === 'description',
+        ))[0];
+
+        $this->assertSame(1, $description->getRows());
     }
 
     public function test_playlist_title_is_required(): void
