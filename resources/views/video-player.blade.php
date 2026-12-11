@@ -5,25 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Video Clip Search — ChapterQueue</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://vjs.zencdn.net/8.10.0/video-js.css" />
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen">
   <style>
-    body { font-family: 'Inter', sans-serif; }
-    .playlist-scroll::-webkit-scrollbar { width: 6px; }
-    .playlist-scroll::-webkit-scrollbar-track { background: transparent; }
-    .playlist-scroll::-webkit-scrollbar-thumb {
+    body { font-family: ui-sans-serif, system-ui, sans-serif; }
+    .playlist-container::-webkit-scrollbar { width: 6px; }
+    .playlist-container::-webkit-scrollbar-track { background: transparent; }
+    .playlist-container::-webkit-scrollbar-thumb {
       background-color: rgba(156, 163, 175, 0.4);
       border-radius: 9999px;
     }
-    .playlist-scroll::-webkit-scrollbar-thumb:hover { background-color: rgba(156, 163, 175, 0.6); }
+    .playlist-container::-webkit-scrollbar-thumb:hover { background-color: rgba(156, 163, 175, 0.6); }
     #video-wrapper .video-js,
     #video-wrapper .vjs-tech { width: 100% !important; height: 100% !important; }
     #video-wrapper .vjs-tech { object-fit: contain; }
     #video-wrapper .video-js {
       background-color: #0f172a;
-      font-family: 'Inter', sans-serif;
+      font-family: ui-sans-serif, system-ui, sans-serif;
       --vjs-theme-rose: #e11d48;
     }
     #video-wrapper .video-js .vjs-big-play-button {
@@ -36,6 +35,13 @@
       border-color: #fb7185;
     }
     #video-wrapper .video-js .vjs-control-bar { background-color: rgba(15, 23, 42, 0.92); }
+    #video-wrapper:hover .video-js .vjs-control-bar,
+    #video-wrapper:focus-within .video-js .vjs-control-bar,
+    #video-wrapper .video-js.vjs-user-active .vjs-control-bar {
+      display: flex !important;
+      opacity: 1 !important;
+      visibility: visible !important;
+    }
     #video-wrapper .video-js .vjs-play-progress,
     #video-wrapper .video-js .vjs-volume-level { background-color: #e11d48; }
     #video-wrapper .video-js .vjs-play-progress::before { color: #e11d48; }
@@ -44,75 +50,39 @@
       background-color: rgba(15, 23, 42, 0.95);
     }
   </style>
-</head>
-<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col antialiased selection:bg-rose-500 selection:text-white">
 
   @php
     $hasKeyword = $keyword !== '';
     $hasResults = count($params) > 0;
+    $iconButtonClass = 'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition-all active:scale-95 disabled:opacity-40 disabled:pointer-events-none';
   @endphp
 
-  <header class="border-b border-slate-800/80 bg-slate-900/60 backdrop-blur-md sticky top-0 z-10">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-      <div class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-rose-500 to-red-600 flex items-center justify-center shadow-lg shadow-rose-500/20">
-          <svg class="w-5 h-5 text-white fill-current" viewBox="0 0 24 24">
-            <path d="M8 5v14l11-7z"/>
-          </svg>
-        </div>
-        <div>
-          <h1 class="text-lg font-bold tracking-tight text-white">ChapterQueue</h1>
-          <p class="text-xs text-slate-400 hidden sm:block">Timestamped Video Clip Search</p>
-        </div>
-      </div>
-
-      <form method="GET" action="{{ route('video-player') }}" class="flex items-center gap-2 w-full max-w-md">
-        <input type="text" name="keyword" value="{{ $keyword }}"
-          placeholder="Search transcripts by keyword..."
-          class="flex-1 min-w-0 bg-slate-800/80 border border-slate-700 rounded-xl px-4 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-rose-500/60 focus:border-rose-500/60" />
-        <button type="submit"
-          class="shrink-0 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 active:scale-95 text-white text-sm font-semibold shadow-lg shadow-rose-600/25 transition-all">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+  <header class="sticky top-0 z-10 border-b border-slate-800/80 bg-slate-900/60 backdrop-blur-md">
+    <div class="mx-auto flex h-16 max-w-7xl items-center justify-start px-4 sm:px-6 lg:px-8">
+      <form method="GET" action="{{ route('video-player') }}" class="w-full max-w-2xl">
+        <label for="keyword-search" class="sr-only">Search transcripts by keyword</label>
+        <div class="relative">
+          <svg class="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="11" cy="11" r="8"/><path stroke-linecap="round" d="M21 21l-4.3-4.3"/>
           </svg>
-          <span class="hidden sm:inline">Search</span>
-        </button>
+          <input id="keyword-search" type="search" name="keyword" value="{{ $keyword }}"
+            placeholder="Search transcripts by keyword..."
+            class="w-full rounded-xl border border-slate-700 bg-slate-800/80 py-2 pl-11 pr-4 text-sm text-white placeholder-slate-500 focus:border-rose-500/60 focus:outline-none focus:ring-2 focus:ring-rose-500/60" />
+        </div>
       </form>
-
-      <div class="{{ $hasResults ? '' : 'hidden' }}">
-        <label class="hidden sm:inline-flex items-center gap-2.5 cursor-pointer select-none bg-slate-800/70 hover:bg-slate-800 px-3.5 py-2 rounded-xl border border-slate-700/60 transition-colors">
-          <span class="text-xs sm:text-sm font-medium text-slate-300">Auto-Next</span>
-          <div class="relative">
-            <input type="checkbox" id="auto-advance-toggle" class="sr-only peer" checked>
-            <div class="w-9 h-5 bg-slate-700 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-rose-500"></div>
-          </div>
-        </label>
-      </div>
     </div>
   </header>
 
-  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8">
-
-    <div id="status-banner" class="hidden mb-4 px-4 py-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-sm flex items-center justify-between">
+  <main class="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+    <div id="status-banner" class="mb-4 hidden items-center justify-between rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-300">
       <span id="status-message"></span>
-      <button onclick="hideStatusBanner()" class="text-amber-300 hover:text-white ml-4 font-medium">Dismiss</button>
+      <button onclick="hideStatusBanner()" class="ml-4 font-medium text-amber-300 hover:text-white" type="button">Dismiss</button>
     </div>
-
-    @if($hasKeyword)
-      <div class="mb-4 text-sm text-slate-400">
-        @if($hasResults)
-          Results for <span class="text-rose-400 font-semibold">"{{ $keyword }}"</span> —
-          <span class="font-mono">{{ count($params) }}</span> clip(s)
-        @else
-          No clips found for <span class="text-rose-400 font-semibold">"{{ $keyword }}"</span>
-        @endif
-      </div>
-    @endif
 
     @unless($hasResults)
       <div class="mb-6 rounded-2xl border border-slate-800 bg-slate-900/90 px-6 py-12 text-center shadow-lg">
         <div class="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-rose-500/15 text-rose-400">
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/>
           </svg>
         </div>
@@ -123,149 +93,162 @@
       </div>
     @endunless
 
-    <div class="{{ $hasResults ? '' : 'hidden' }} grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
-
-      <div class="lg:col-span-7 xl:col-span-8 flex flex-col gap-5">
-
-        <div id="video-wrapper" class="relative w-full aspect-video bg-slate-900 rounded-2xl overflow-hidden shadow-2xl shadow-black/60 border border-slate-800">
-          <div id="player-placeholder" class="absolute inset-0 flex flex-col items-center justify-center text-slate-400 gap-3 pointer-events-none">
-            <svg class="w-10 h-10 animate-spin text-rose-500" fill="none" viewBox="0 0 24 24">
+    <div class="{{ $hasResults ? '' : 'hidden' }} grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-8">
+      <div class="flex flex-col gap-5 lg:sticky lg:top-20 lg:col-span-7 xl:col-span-8">
+        <div id="video-wrapper" class="relative aspect-video w-full overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 shadow-2xl shadow-black/60">
+          <div id="player-placeholder" class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 text-slate-400">
+            <svg class="h-10 w-10 animate-spin text-rose-500" fill="none" viewBox="0 0 24 24" aria-hidden="true">
               <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
               <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
             </svg>
             <span class="text-sm font-medium">Loading video player...</span>
           </div>
           <video id="video-player" class="video-js vjs-big-play-centered" controls playsinline crossorigin></video>
+          <div id="seek-overlay" class="pointer-events-none absolute inset-0 z-20 flex items-center justify-center opacity-0 transition-opacity duration-150" aria-hidden="true">
+            <span id="seek-overlay-label" class="rounded-xl border border-slate-700/70 bg-slate-950/85 px-4 py-2 font-mono text-2xl font-semibold text-white shadow-lg"></span>
+          </div>
         </div>
 
-        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-lg">
-          <div class="flex flex-wrap items-center justify-center sm:justify-between gap-3">
-            <div class="flex items-center gap-2 sm:gap-3 flex-wrap justify-center">
-              <button id="btn-prev" type="button" title="Previous Video"
-                class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 font-medium text-sm transition-all border border-slate-700/70 disabled:opacity-40 disabled:pointer-events-none">
-                <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
-                <span>Prev</span>
+        <div class="rounded-2xl border border-slate-800 bg-slate-900/90 p-4 shadow-lg sm:p-5">
+          <div class="flex flex-wrap items-center justify-center gap-3 sm:justify-between">
+            <div class="flex flex-wrap items-center justify-center gap-2 sm:gap-2.5">
+              <button id="btn-prev" type="button" title="Previous clip (P)" aria-label="Previous clip"
+                class="{{ $iconButtonClass }} border-slate-700/70 bg-slate-800 text-slate-200 hover:bg-slate-700">
+                <svg class="h-5 w-5 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
               </button>
-              <button id="btn-play-pause" type="button" title="Play or Pause"
-                class="inline-flex items-center justify-center gap-2 min-w-[120px] px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 active:scale-95 text-white font-semibold text-sm shadow-lg shadow-rose-600/25 transition-all">
-                <svg id="icon-play" class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-                <svg id="icon-pause" class="w-4 h-4 fill-current hidden" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
-                <span id="label-play-pause">Play</span>
+              <button id="btn-play-pause" type="button" title="Play (Space)" aria-label="Play"
+                class="{{ $iconButtonClass }} min-w-12 bg-rose-600 text-white shadow-lg shadow-rose-600/25 hover:bg-rose-500">
+                <svg id="icon-play" class="h-5 w-5 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+                <svg id="icon-pause" class="hidden h-5 w-5 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
               </button>
-              <button id="btn-replay-start" type="button" title="Replay from configured start timestamp"
-                class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-rose-300 hover:text-rose-200 font-medium text-sm transition-all border border-rose-500/30">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <button id="btn-replay-start" type="button" title="Replay from start (R)" aria-label="Replay from start"
+                class="{{ $iconButtonClass }} border-rose-500/30 bg-slate-800 text-rose-300 hover:bg-slate-700 hover:text-rose-200">
+                <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
                 </svg>
-                <span>Replay from <span id="replay-timestamp-badge" class="font-mono font-semibold">00:00</span></span>
               </button>
-              <button id="btn-next" type="button" title="Next Video"
-                class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 font-medium text-sm transition-all border border-slate-700/70 disabled:opacity-40 disabled:pointer-events-none">
-                <span>Next</span>
-                <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+              <button id="btn-next" type="button" title="Next clip (N)" aria-label="Next clip"
+                class="{{ $iconButtonClass }} border-slate-700/70 bg-slate-800 text-slate-200 hover:bg-slate-700">
+                <svg class="h-5 w-5 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+              </button>
+
+              <span class="mx-1 hidden h-7 w-px bg-slate-700/70 sm:block" aria-hidden="true"></span>
+
+              <button id="auto-advance-toggle" type="button" aria-label="Auto-Next" aria-pressed="true" title="Auto-Next: On"
+                class="{{ $iconButtonClass }} relative border-rose-500/50 bg-rose-600/20 text-rose-300">
+                <svg class="h-5 w-5 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+                <span id="auto-advance-indicator" class="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-rose-400"></span>
               </button>
             </div>
 
-            <div class="flex items-center gap-2 text-xs font-mono text-slate-400 bg-slate-950/70 px-3 py-2 rounded-xl border border-slate-800">
-              <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse" id="live-dot"></span>
-              <span id="current-time-display" class="text-slate-200 font-semibold">00:00</span>
+            <div class="flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-2 font-mono text-xs text-slate-400">
+              <span id="live-dot" class="h-2 w-2 animate-pulse rounded-full bg-rose-500"></span>
+              <span id="current-time-display" class="font-semibold text-slate-200">00:00</span>
               <span class="text-slate-600">/</span>
               <span id="range-display">00:00 - 00:00</span>
             </div>
           </div>
 
-          <div class="mt-4">
-            <div class="flex items-center justify-between text-[11px] font-mono text-slate-400 mb-1.5">
-              <span id="range-start-label">Start: 00:00</span>
-              <span id="range-percent-label">0% of clip</span>
-              <span id="range-end-label">End: 00:00</span>
-            </div>
-            <div class="w-full h-2 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
-              <div id="range-progress-bar" class="h-full bg-gradient-to-r from-rose-500 to-red-500 transition-all duration-150 ease-out" style="width: 0%;"></div>
-            </div>
-          </div>
-
-          <div class="mt-4 pt-4 border-t border-slate-800/80">
-            <div class="flex flex-wrap items-center gap-2 mb-1.5">
-              <span class="text-xs font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-md bg-rose-500/15 text-rose-400 border border-rose-500/20" id="active-index-badge">No clips</span>
-              <span class="text-xs font-mono px-2.5 py-0.5 rounded-md bg-slate-800 text-slate-300 border border-slate-700/60" id="active-window-badge">Starts at 00:00</span>
-            </div>
-            <h2 id="active-video-title" class="text-lg sm:text-xl font-bold text-white leading-snug">Search clips to begin</h2>
-            <p id="active-video-desc" class="text-sm text-slate-400 mt-1 leading-relaxed">Enter a keyword above to find matching transcript segments.</p>
+          <div class="mt-4 border-t border-slate-800/80 pt-4">
+            <p id="active-video-desc" class="text-base leading-relaxed text-slate-300">Enter a keyword above to find matching transcript segments.</p>
           </div>
         </div>
       </div>
 
-      <aside class="lg:col-span-5 xl:col-span-4 bg-slate-900/90 border border-slate-800 rounded-2xl overflow-hidden shadow-xl flex flex-col">
-        <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-900">
-          <div>
-            <h3 class="font-semibold text-white text-base">Playlist Queue</h3>
-            <p class="text-xs text-slate-400 mt-0.5">Click any clip to jump to its start point</p>
-          </div>
-          <span id="playlist-count" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">0 videos</span>
+      <aside class="flex flex-col overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/90 shadow-xl lg:sticky lg:top-20 lg:col-span-5 xl:col-span-4">
+        <div class="flex items-center justify-between gap-4 border-b border-slate-800 bg-slate-900 px-5 py-4">
+          @if($hasKeyword)
+            <p class="min-w-0 truncate text-right text-xs text-slate-400">
+              @if($hasResults)
+                <span class="font-mono">{{ count($params) }}</span> clip(s) for <span class="font-semibold text-rose-400">"{{ $keyword }}"</span>
+              @endif
+            </p>
+          @endif
         </div>
-        <div id="playlist-container" class="divide-y divide-slate-800/70 max-h-[540px] overflow-y-auto playlist-scroll"></div>
+        <div id="playlist-container" class="playlist-container max-h-[min(540px,calc(100vh-13rem))] divide-y divide-slate-800/70 overflow-y-auto"></div>
       </aside>
-
     </div>
   </main>
 
   <script src="https://vjs.zencdn.net/8.10.0/video.min.js"></script>
   <script>
     const params = @json($params);
+    const keyword = @json($keyword);
 
     let player = null;
     let isPlayerReady = false;
     let currentIndex = 0;
     let progressTimer = null;
     let hasTriggeredEnd = false;
+    let hasExitedClipRange = false;
     let isTransitioning = false;
     let transitionReleaseTimer = null;
+    let seekOverlayTimer = null;
 
+    const videoWrapper = document.getElementById("video-wrapper");
+    const seekOverlay = document.getElementById("seek-overlay");
+    const seekOverlayLabel = document.getElementById("seek-overlay-label");
     const btnPrev = document.getElementById("btn-prev");
     const btnPlayPause = document.getElementById("btn-play-pause");
     const btnReplayStart = document.getElementById("btn-replay-start");
     const btnNext = document.getElementById("btn-next");
     const iconPlay = document.getElementById("icon-play");
     const iconPause = document.getElementById("icon-pause");
-    const labelPlayPause = document.getElementById("label-play-pause");
-    const replayTimestampBadge = document.getElementById("replay-timestamp-badge");
+    const autoAdvanceToggle = document.getElementById("auto-advance-toggle");
+    const autoAdvanceIndicator = document.getElementById("auto-advance-indicator");
     const currentTimeDisplay = document.getElementById("current-time-display");
     const rangeDisplay = document.getElementById("range-display");
-    const rangeStartLabel = document.getElementById("range-start-label");
-    const rangeEndLabel = document.getElementById("range-end-label");
-    const rangePercentLabel = document.getElementById("range-percent-label");
-    const rangeProgressBar = document.getElementById("range-progress-bar");
     const liveDot = document.getElementById("live-dot");
-    const activeIndexBadge = document.getElementById("active-index-badge");
-    const activeWindowBadge = document.getElementById("active-window-badge");
-    const activeVideoTitle = document.getElementById("active-video-title");
     const activeVideoDesc = document.getElementById("active-video-desc");
     const playlistContainer = document.getElementById("playlist-container");
-    const playlistCount = document.getElementById("playlist-count");
-    const autoAdvanceToggle = document.getElementById("auto-advance-toggle");
     const playerPlaceholder = document.getElementById("player-placeholder");
     const statusBanner = document.getElementById("status-banner");
     const statusMessage = document.getElementById("status-message");
 
     function getClipRange(item) {
       if (!item) return { startSec: 0, endSec: null, hasValidEnd: false };
-      const parsedStart = item.start !== undefined && item.start !== null && item.start !== "" ? Number(item.start) : 0;
-      const startSec = !isNaN(parsedStart) && parsedStart >= 0 ? parsedStart : 0;
-      const parsedEnd = item.end !== undefined && item.end !== null && item.end !== "" ? Number(item.end) : NaN;
-      const hasValidEnd = !isNaN(parsedEnd) && parsedEnd > startSec;
+      const parsedStart = Number(item.start ?? 0);
+      const startSec = Number.isFinite(parsedStart) && parsedStart >= 0 ? parsedStart : 0;
+      const parsedEnd = item.end === undefined || item.end === null || item.end === "" ? NaN : Number(item.end);
+      const hasValidEnd = Number.isFinite(parsedEnd) && parsedEnd > startSec;
       return { startSec, endSec: hasValidEnd ? parsedEnd : null, hasValidEnd };
     }
 
     function formatSeconds(sec) {
-      if (typeof sec !== "number" || isNaN(sec) || sec < 0) return "00:00";
+      if (typeof sec !== "number" || !Number.isFinite(sec) || sec < 0) return "00:00";
       const totalSeconds = Math.floor(sec);
       const hours = Math.floor(totalSeconds / 3600);
       const minutes = Math.floor((totalSeconds % 3600) / 60);
       const seconds = totalSeconds % 60;
       const pad = (num) => String(num).padStart(2, "0");
-      if (hours > 0) return `${hours}:${pad(minutes)}:${pad(seconds)}`;
-      return `${pad(minutes)}:${pad(seconds)}`;
+      return hours > 0 ? `${hours}:${pad(minutes)}:${pad(seconds)}` : `${pad(minutes)}:${pad(seconds)}`;
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? "").replace(/[&<>"']/g, (char) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+      })[char]);
+    }
+
+    function highlightKeyword(text) {
+      const value = String(text ?? "");
+      const query = keyword.trim();
+      if (query === "") return escapeHtml(value);
+
+      const lowerValue = value.toLowerCase();
+      const lowerQuery = query.toLowerCase();
+      let html = "";
+      let cursor = 0;
+      let matchIndex = lowerValue.indexOf(lowerQuery);
+
+      while (matchIndex !== -1) {
+        html += escapeHtml(value.slice(cursor, matchIndex));
+        html += `<mark class="rounded bg-rose-500/30 px-0.5 text-rose-200">${escapeHtml(value.slice(matchIndex, matchIndex + query.length))}</mark>`;
+        cursor = matchIndex + query.length;
+        matchIndex = lowerValue.indexOf(lowerQuery, cursor);
+      }
+
+      return html + escapeHtml(value.slice(cursor));
     }
 
     function getMimeType(item) {
@@ -277,8 +260,8 @@
       return "video/mp4";
     }
 
-    function showStatusBanner(msg) {
-      statusMessage.textContent = msg;
+    function showStatusBanner(message) {
+      statusMessage.textContent = message;
       statusBanner.classList.remove("hidden");
       statusBanner.classList.add("flex");
     }
@@ -288,65 +271,71 @@
       statusBanner.classList.remove("flex");
     }
 
+    function showSeekOverlay(seconds) {
+      seekOverlayLabel.textContent = `${seconds > 0 ? "+" : ""}${seconds}s`;
+      seekOverlay.classList.remove("opacity-0");
+      seekOverlay.classList.add("opacity-100");
+      if (seekOverlayTimer) clearTimeout(seekOverlayTimer);
+      seekOverlayTimer = setTimeout(() => {
+        seekOverlay.classList.remove("opacity-100");
+        seekOverlay.classList.add("opacity-0");
+      }, 600);
+    }
+
     function updatePlayPauseButton(isPlaying) {
-      if (isPlaying) {
-        iconPlay.classList.add("hidden");
-        iconPause.classList.remove("hidden");
-        labelPlayPause.textContent = "Pause";
-      } else {
-        iconPlay.classList.remove("hidden");
-        iconPause.classList.add("hidden");
-        labelPlayPause.textContent = "Play";
-      }
+      iconPlay.classList.toggle("hidden", isPlaying);
+      iconPause.classList.toggle("hidden", !isPlaying);
+      btnPlayPause.title = `${isPlaying ? "Pause" : "Play"} (Space)`;
+      btnPlayPause.setAttribute("aria-label", isPlaying ? "Pause" : "Play");
     }
 
     function resetMetadataUI() {
-      activeIndexBadge.textContent = "No clips";
-      activeWindowBadge.textContent = "Starts at 00:00";
-      replayTimestampBadge.textContent = "00:00";
-      activeVideoTitle.textContent = "Search clips to begin";
+      btnReplayStart.title = "Replay from start (R)";
       activeVideoDesc.textContent = "Enter a keyword above to find matching transcript segments.";
       currentTimeDisplay.textContent = "00:00";
       rangeDisplay.textContent = "00:00 - 00:00";
-      rangeStartLabel.textContent = "Start: 00:00";
-      rangeEndLabel.textContent = "End: 00:00";
-      rangeProgressBar.style.width = "0%";
-      rangePercentLabel.textContent = "0% of clip";
       btnPrev.disabled = true;
       btnNext.disabled = true;
     }
 
     function updateActiveMetadataUI() {
       const item = params[currentIndex];
-      if (!item) { resetMetadataUI(); return; }
+      if (!item) {
+        resetMetadataUI();
+        return;
+      }
+
       const { startSec, endSec } = getClipRange(item);
-      activeIndexBadge.textContent = `Track ${currentIndex + 1} of ${params.length}`;
-      activeWindowBadge.textContent = endSec !== null
-        ? `Range: ${formatSeconds(startSec)} – ${formatSeconds(endSec)}`
-        : `Starts at ${formatSeconds(startSec)}`;
-      replayTimestampBadge.textContent = formatSeconds(startSec);
-      activeVideoTitle.textContent = item.title || `Video ${currentIndex + 1}`;
-      activeVideoDesc.textContent = item.description || "No description provided.";
+      btnReplayStart.title = `Replay from ${formatSeconds(startSec)} (R)`;
+      activeVideoDesc.innerHTML = highlightKeyword(item.description || "No description provided.");
       currentTimeDisplay.textContent = formatSeconds(startSec);
-      rangeStartLabel.textContent = `Start: ${formatSeconds(startSec)}`;
-      rangeEndLabel.textContent = endSec !== null ? `End: ${formatSeconds(endSec)}` : "End: Full";
       rangeDisplay.textContent = endSec !== null
         ? `${formatSeconds(startSec)} - ${formatSeconds(endSec)}`
         : `${formatSeconds(startSec)} - Full`;
-      rangeProgressBar.style.width = "0%";
-      rangePercentLabel.textContent = "0% of clip";
       btnPrev.disabled = currentIndex === 0;
       btnNext.disabled = currentIndex === params.length - 1;
     }
 
+    function scrollActiveClipIntoView(row) {
+      if (!row) return;
+      const containerRect = playlistContainer.getBoundingClientRect();
+      const rowRect = row.getBoundingClientRect();
+      if (rowRect.top < containerRect.top) {
+        playlistContainer.scrollBy({ top: rowRect.top - containerRect.top, behavior: "smooth" });
+      } else if (rowRect.bottom > containerRect.bottom) {
+        playlistContainer.scrollBy({ top: rowRect.bottom - containerRect.bottom, behavior: "smooth" });
+      }
+    }
+
     function renderPlaylist() {
-      playlistCount.textContent = `${params.length} ${params.length === 1 ? "video" : "videos"}`;
       playlistContainer.innerHTML = "";
 
       if (params.length === 0) {
         playlistContainer.innerHTML = '<div class="px-4 py-10 text-center text-sm text-slate-500">No clips found. Search by keyword above.</div>';
         return;
       }
+
+      let activeRow = null;
 
       params.forEach((item, index) => {
         const isActive = index === currentIndex;
@@ -355,6 +344,7 @@
         const timeRangeLabel = hasValidEnd
           ? `${formatSeconds(startSec)} – ${formatSeconds(endSec)} (${Math.round(durationSec)}s)`
           : startSec > 0 ? `Start ${formatSeconds(startSec)} – Full` : "Full video";
+        const transcriptText = item.description || "";
 
         const row = document.createElement("button");
         row.type = "button";
@@ -363,19 +353,20 @@
         }`;
 
         row.innerHTML = `
-          <div class="relative w-24 sm:w-28 aspect-video rounded-lg overflow-hidden bg-slate-800 flex-shrink-0 border border-slate-700/60 flex items-center justify-center">
-            <svg class="w-6 h-6 text-slate-500 fill-current" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-            <span class="absolute bottom-1 right-1 text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-black/85 text-white">
+          <div class="relative flex w-24 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-700/60 bg-slate-800 aspect-video sm:w-28">
+            <svg class="h-6 w-6 fill-current text-slate-500" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+            <span class="absolute bottom-1 right-1 rounded bg-black/85 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white">
               ${formatSeconds(startSec)}${hasValidEnd ? `-${formatSeconds(endSec)}` : ""}
             </span>
           </div>
-          <div class="flex-1 min-w-0">
-            <div class="flex items-center gap-2 mb-0.5">
-              <span class="text-xs font-mono ${isActive ? "text-rose-400 font-bold" : "text-slate-500"}">#${index + 1}</span>
-              ${isActive ? '<span class="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-rose-500 text-white">Now Playing</span>' : ""}
+          <div class="min-w-0 flex-1">
+            <div class="mb-0.5 flex items-center gap-2">
+              <span class="font-mono text-xs ${isActive ? "font-bold text-rose-400" : "text-slate-500"}">#${index + 1}</span>
+              ${isActive ? '<span class="rounded bg-rose-500 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white">Now Playing</span>' : ""}
             </div>
-            <h4 class="text-sm font-semibold leading-snug line-clamp-2 ${isActive ? "text-white" : "text-slate-200"}">${item.title || `Video ${index + 1}`}</h4>
-            <p class="text-xs text-slate-400 mt-1 font-mono">${timeRangeLabel}</p>
+            <h4 class="line-clamp-2 text-sm font-semibold leading-snug ${isActive ? "text-white" : "text-slate-200"}">${escapeHtml(item.title || `Video ${index + 1}`)}</h4>
+            <p class="mt-1 font-mono text-xs text-slate-400">${timeRangeLabel}</p>
+            ${transcriptText ? `<p class="mt-1.5 line-clamp-2 text-xs leading-relaxed text-slate-400">${highlightKeyword(transcriptText)}</p>` : ""}
           </div>
         `;
 
@@ -385,12 +376,47 @@
         });
 
         playlistContainer.appendChild(row);
+        if (isActive) activeRow = row;
       });
+
+      scrollActiveClipIntoView(activeRow);
+    }
+
+    function isAutoAdvanceEnabled() {
+      return autoAdvanceToggle.getAttribute("aria-pressed") === "true";
+    }
+
+    function updateAutoAdvanceButton() {
+      const enabled = isAutoAdvanceEnabled();
+      autoAdvanceToggle.setAttribute("aria-pressed", String(enabled));
+      autoAdvanceToggle.title = `Auto-Next: ${enabled ? "On" : "Off"}`;
+      autoAdvanceToggle.classList.toggle("bg-rose-600/20", enabled);
+      autoAdvanceToggle.classList.toggle("border-rose-500/50", enabled);
+      autoAdvanceToggle.classList.toggle("text-rose-300", enabled);
+      autoAdvanceToggle.classList.toggle("bg-slate-800", !enabled);
+      autoAdvanceToggle.classList.toggle("border-slate-700/70", !enabled);
+      autoAdvanceToggle.classList.toggle("text-slate-400", !enabled);
+      autoAdvanceIndicator.classList.toggle("hidden", !enabled);
+    }
+
+    function setAutoAdvance(enabled) {
+      autoAdvanceToggle.setAttribute("aria-pressed", String(enabled));
+      updateAutoAdvanceButton();
+    }
+
+    function disableAutoAdvance() {
+      if (isAutoAdvanceEnabled()) setAutoAdvance(false);
+    }
+
+    function isTimeOutsideClip(time) {
+      if (!Number.isFinite(time) || params.length === 0) return false;
+      const { startSec, endSec, hasValidEnd } = getClipRange(params[currentIndex]);
+      return time < startSec - 0.25 || (hasValidEnd && time > endSec + 0.25);
     }
 
     function handleRangeBoundaryReached() {
       if (isTransitioning) return;
-      if (autoAdvanceToggle.checked && currentIndex < params.length - 1) {
+      if (isAutoAdvanceEnabled() && currentIndex < params.length - 1) {
         loadVideoAtIndex(currentIndex + 1, true);
       } else if (isPlayerReady && player) {
         player.pause();
@@ -403,6 +429,7 @@
       hideStatusBanner();
       currentIndex = index;
       hasTriggeredEnd = false;
+      hasExitedClipRange = false;
       isTransitioning = true;
 
       if (transitionReleaseTimer) clearTimeout(transitionReleaseTimer);
@@ -413,15 +440,15 @@
       updateActiveMetadataUI();
       renderPlaylist();
 
-      if (!isPlayerReady || !player) { isTransitioning = false; return; }
+      if (!isPlayerReady || !player) {
+        isTransitioning = false;
+        return;
+      }
 
       const playWhenSeeked = () => {
         isTransitioning = false;
         if (transitionReleaseTimer) clearTimeout(transitionReleaseTimer);
-        if (autoPlay) {
-          const promise = player.play();
-          if (promise && typeof promise.catch === "function") promise.catch(() => {});
-        }
+        if (autoPlay) playPlayer();
       };
 
       const handleLoadedMetadata = () => {
@@ -436,7 +463,7 @@
         };
         const seekFallback = setTimeout(onSeeked, 400);
         player.on("seeked", onSeeked);
-        try { player.currentTime(startSec); } catch (e) {}
+        try { player.currentTime(startSec); } catch (error) {}
         if (Math.abs(player.currentTime() - startSec) < 0.1) {
           clearTimeout(seekFallback);
           player.off("seeked", onSeeked);
@@ -446,17 +473,21 @@
       };
 
       player.on("loadedmetadata", handleLoadedMetadata);
-      console.log("Loading clip", { index, url: item.url, start: startSec, end: getClipRange(item).endSec });
       player.src({ src: item.url, type: getMimeType(item) });
     }
 
+    function playPlayer() {
+      if (!player) return;
+      const promise = player.play();
+      if (promise && typeof promise.catch === "function") promise.catch(() => {});
+    }
+
     function replayFromStartTime() {
-      if (!isPlayerReady || !player) return;
+      if (!isPlayerReady || !player || params.length === 0) return;
       const { startSec } = getClipRange(params[currentIndex]);
       hasTriggeredEnd = false;
       player.currentTime(startSec);
-      const promise = player.play();
-      if (promise && typeof promise.catch === "function") promise.catch(() => {});
+      playPlayer();
     }
 
     function togglePlayPause() {
@@ -464,12 +495,28 @@
       const { endSec, hasValidEnd } = getClipRange(params[currentIndex]);
       if (!player.paused()) {
         player.pause();
-      } else if (hasValidEnd && player.currentTime() >= endSec - 0.15) {
+      } else if (isAutoAdvanceEnabled() && hasValidEnd && player.currentTime() >= endSec - 0.15) {
         replayFromStartTime();
       } else {
-        const promise = player.play();
-        if (promise && typeof promise.catch === "function") promise.catch(() => {});
+        playPlayer();
       }
+    }
+
+    function seekBySeconds(delta) {
+      if (!isPlayerReady || !player || params.length === 0) return;
+      disableAutoAdvance();
+      showSeekOverlay(delta);
+      const duration = player.duration();
+      const upperBound = Number.isFinite(duration) ? duration : Infinity;
+      player.currentTime(Math.min(Math.max(player.currentTime() + delta, 0), upperBound));
+    }
+
+    function goToNextClip() {
+      if (currentIndex < params.length - 1) loadVideoAtIndex(currentIndex + 1, true);
+    }
+
+    function goToPreviousClip() {
+      if (currentIndex > 0) loadVideoAtIndex(currentIndex - 1, true);
     }
 
     function startProgressMonitor() {
@@ -478,25 +525,18 @@
         if (!isPlayerReady || !player || isTransitioning || params.length === 0) return;
         const activeItem = params[currentIndex];
         if (!activeItem) return;
+
         const { startSec, endSec: configuredEndSec, hasValidEnd } = getClipRange(activeItem);
         const duration = player.duration();
-        const totalDuration = isFinite(duration) ? duration : 0;
-        const endSec = hasValidEnd ? configuredEndSec : totalDuration;
+        const endSec = hasValidEnd ? configuredEndSec : (Number.isFinite(duration) ? duration : 0);
         const rawTime = player.currentTime();
         const displayTime = hasValidEnd && rawTime > endSec ? endSec : rawTime;
 
         currentTimeDisplay.textContent = formatSeconds(displayTime);
         if (endSec > 0) {
           rangeDisplay.textContent = `${formatSeconds(startSec)} - ${formatSeconds(endSec)}`;
-          rangeEndLabel.textContent = `End: ${formatSeconds(endSec)}`;
         }
-        const span = endSec - startSec;
-        if (span > 0) {
-          const pct = Math.min(100, Math.max(0, ((displayTime - startSec) / span) * 100));
-          rangeProgressBar.style.width = `${pct.toFixed(1)}%`;
-          rangePercentLabel.textContent = `${Math.round(pct)}% of clip`;
-        }
-        if (hasValidEnd && !player.paused() && rawTime >= endSec - 0.08 && !hasTriggeredEnd) {
+        if (hasValidEnd && !player.paused() && !hasExitedClipRange && rawTime >= endSec - 0.08 && rawTime <= endSec + 0.5 && !hasTriggeredEnd) {
           hasTriggeredEnd = true;
           handleRangeBoundaryReached();
         }
@@ -522,6 +562,15 @@
         updatePlayPauseButton(false);
         liveDot.classList.remove("animate-pulse", "bg-rose-500");
         liveDot.classList.add("bg-slate-500");
+      });
+      player.on("seeked", () => {
+        if (isTransitioning) return;
+        hasExitedClipRange = isTimeOutsideClip(player.currentTime());
+        if (hasExitedClipRange) {
+          disableAutoAdvance();
+        } else {
+          hasTriggeredEnd = false;
+        }
       });
       player.on("ended", () => {
         updatePlayPauseButton(false);
@@ -553,18 +602,43 @@
 
     btnPlayPause.addEventListener("click", togglePlayPause);
     btnReplayStart.addEventListener("click", replayFromStartTime);
-    btnPrev.addEventListener("click", () => { if (currentIndex > 0) loadVideoAtIndex(currentIndex - 1, true); });
-    btnNext.addEventListener("click", () => { if (currentIndex < params.length - 1) loadVideoAtIndex(currentIndex + 1, true); });
+    btnPrev.addEventListener("click", goToPreviousClip);
+    btnNext.addEventListener("click", goToNextClip);
+    autoAdvanceToggle.addEventListener("click", () => setAutoAdvance(!isAutoAdvanceEnabled()));
 
-    document.addEventListener("keydown", (e) => {
-      const tag = document.activeElement ? document.activeElement.tagName : "";
-      if (["INPUT", "TEXTAREA"].includes(tag)) return;
-      if (e.code === "Space") {
-        e.preventDefault();
-        togglePlayPause();
-      } else if (e.key.toLowerCase() === "r") {
-        replayFromStartTime();
+    videoWrapper.addEventListener("mouseenter", () => {
+      if (isPlayerReady && player) player.userActive(true);
+    });
+    videoWrapper.addEventListener("mousemove", () => {
+      if (isPlayerReady && player) player.userActive(true);
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest("input, textarea, select, [contenteditable]")) return;
+
+      const key = event.key.toLowerCase();
+      if (target?.closest("#video-wrapper") && [" ", "arrowleft", "arrowright"].includes(key)) {
+        return;
       }
+
+      const shortcuts = {
+        " ": togglePlayPause,
+        arrowup: goToPreviousClip,
+        arrowdown: goToNextClip,
+        n: goToNextClip,
+        p: goToPreviousClip,
+        r: replayFromStartTime,
+        tab: replayFromStartTime,
+        b: () => seekBySeconds(-5),
+      };
+      const action = shortcuts[key];
+      if (!action) return;
+
+      event.preventDefault();
+      action();
     });
 
     renderPlaylist();
