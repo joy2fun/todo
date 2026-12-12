@@ -31,6 +31,10 @@ Route::get('/video-clips', [VideoClipPlayerController::class, 'index'])
     ->name('video-player')
     ->middleware(FilamentAuthenticate::class);
 
+Route::get('/video-collections/{videoCollection}', [VideoClipPlayerController::class, 'collection'])
+    ->name('video-collection-player')
+    ->middleware(FilamentAuthenticate::class);
+
 Route::any('/echo', function (Request $request) {
     Log::warning('echo received', [
         'method' => $request->method(),

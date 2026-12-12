@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\TranscriptSegment;
+use App\Models\Video;
 use App\Models\VideoCollection;
 use App\Services\VideoClipSearchService;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\Request;
 
 class VideoClipPlayerController extends Controller
@@ -28,6 +31,38 @@ class VideoClipPlayerController extends Controller
             'params' => $searchService->search($keyword, $selectedCollectionIds),
             'collections' => $collections,
             'selectedCollectionIds' => $selectedCollectionIds,
+        ]);
+    }
+
+    public function collection(Request $request, VideoCollection $videoCollection): View
+    {
+        $videos = $videoCollection->videos()
+            ->with(['segments' => function (HasMany $query): void {
+                $query->orderBy('start_ms')->orderBy('id');
+            }])
+            ->orderBy('title')
+            ->orderBy('id')
+            ->get()
+            ->map(fn (Video $video): array => [
+                'id' => $video->id,
+                'title' => $video->title,
+                'url' => $video->url,
+                'segments' => $video->segments
+                    ->map(fn (TranscriptSegment $segment): array => [
+                        'id' => $segment->id,
+                        'start' => round($segment->start_ms / 1000, 3),
+                        'end' => round($segment->end_ms / 1000, 3),
+                        'text' => $segment->text,
+                    ])
+                    ->all(),
+            ])
+            ->all();
+
+        return view('video-collection-player', [
+            'videoCollection' => $videoCollection,
+            'videos' => $videos,
+            'initialVideoId' => $request->integer('video') ?: ($videos[0]['id'] ?? null),
+            'initialSegmentId' => $request->integer('segment') ?: null,
         ]);
     }
 }

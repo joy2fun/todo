@@ -11,7 +11,7 @@ class VideoClipSearchService
      * Search transcript segments and return video clip player parameters.
      *
      * @param  array<int, int>  $collectionIds
-     * @return array<int, array{url: string, start: float, end: float, title: string, description: string}>
+     * @return array<int, array{url: string, start: float, end: float, title: string, description: string, segmentId: int, videoId: int, collectionId: int|null}>
      */
     public function search(string $keyword, array $collectionIds = []): array
     {
@@ -54,6 +54,9 @@ class VideoClipSearchService
                 'end' => round($segment->end_ms / 1000, 3),
                 'title' => $segment->video->title,
                 'description' => $segment->text,
+                'segmentId' => $segment->id,
+                'videoId' => $segment->video_id,
+                'collectionId' => $segment->video->video_collection_id,
             ])
             ->values()
             ->all();

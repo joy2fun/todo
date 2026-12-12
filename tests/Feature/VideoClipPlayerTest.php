@@ -255,6 +255,39 @@ class VideoClipPlayerTest extends TestCase
             ->assertSee('function setAllCollectionFilters', false);
     }
 
+    public function test_controls_include_a_back_five_seconds_button(): void
+    {
+        /** @var User $user */
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->get(route('video-player'))
+            ->assertOk()
+            ->assertSee('id="btn-back-5"', false)
+            ->assertSee('title="Back 5 seconds (B)"', false)
+            ->assertSee('btnBackFive.addEventListener("click", () => seekBySeconds(-5))', false);
+    }
+
+    public function test_playlist_items_expose_collection_player_links(): void
+    {
+        /** @var User $user */
+        $user = User::factory()->create();
+        $collection = VideoCollection::factory()->create(['title' => 'Linked Collection']);
+        $video = $this->createVideoInCollection($collection, 'Linked video', 'linked.mp4');
+        $segment = $this->createSegment($video, 'a linkable transcript segment');
+
+        $this->actingAs($user)
+            ->get(route('video-player', ['keyword' => 'linkable']))
+            ->assertOk()
+            ->assertSee('"segmentId":'.$segment->id, false)
+            ->assertSee('"videoId":'.$video->id, false)
+            ->assertSee('"collectionId":'.$collection->id, false)
+            ->assertSee('__COLLECTION_ID__', false)
+            ->assertSee('__VIDEO_ID__', false)
+            ->assertSee('__SEGMENT_ID__', false)
+            ->assertSee('Open this video in its collection player', false);
+    }
+
     public function test_video_clips_navigation_item_links_to_the_player(): void
     {
         $item = collect(Filament::getPanel('chiao')->getNavigationItems())

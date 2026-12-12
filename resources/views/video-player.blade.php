@@ -55,6 +55,11 @@
     $hasKeyword = $keyword !== '';
     $hasResults = count($params) > 0;
     $hasSelectedCollections = $selectedCollectionIds !== [];
+    $collectionPlayerUrlTemplate = route('video-collection-player', [
+      'videoCollection' => '__COLLECTION_ID__',
+      'video' => '__VIDEO_ID__',
+      'segment' => '__SEGMENT_ID__',
+    ]);
     $iconButtonClass = 'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition-all active:scale-95 disabled:opacity-40 disabled:pointer-events-none';
   @endphp
 
@@ -159,6 +164,13 @@
                   <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
                 </svg>
               </button>
+              <button id="btn-back-5" type="button" title="Back 5 seconds (B)" aria-label="Back 5 seconds"
+                class="{{ $iconButtonClass }} border-slate-700/70 bg-slate-800 text-slate-200 hover:bg-slate-700">
+                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 12a8 8 0 108-8 8 8 0 00-5.7 2.4M4 4v5h5"/>
+                  <text x="12" y="16" text-anchor="middle" font-size="8" fill="currentColor" stroke="none">5</text>
+                </svg>
+              </button>
               <button id="btn-next" type="button" title="Next clip (N)" aria-label="Next clip"
                 class="{{ $iconButtonClass }} border-slate-700/70 bg-slate-800 text-slate-200 hover:bg-slate-700">
                 <svg class="h-5 w-5 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
@@ -206,6 +218,7 @@
   <script>
     const params = @json($params);
     const keyword = @json($keyword);
+    const collectionPlayerUrlTemplate = @json($collectionPlayerUrlTemplate);
 
     let player = null;
     let isPlayerReady = false;
@@ -223,6 +236,7 @@
     const btnPrev = document.getElementById("btn-prev");
     const btnPlayPause = document.getElementById("btn-play-pause");
     const btnReplayStart = document.getElementById("btn-replay-start");
+    const btnBackFive = document.getElementById("btn-back-5");
     const btnNext = document.getElementById("btn-next");
     const iconPlay = document.getElementById("icon-play");
     const iconPause = document.getElementById("icon-pause");
@@ -365,6 +379,15 @@
       }
     }
 
+    function buildCollectionPlayerUrl(item) {
+      if (!item || !item.collectionId || !item.videoId) return null;
+
+      return collectionPlayerUrlTemplate
+        .replace("__COLLECTION_ID__", encodeURIComponent(item.collectionId))
+        .replace("__VIDEO_ID__", encodeURIComponent(item.videoId))
+        .replace("__SEGMENT_ID__", encodeURIComponent(item.segmentId ?? ""));
+    }
+
     function renderPlaylist() {
       playlistContainer.innerHTML = "";
 
@@ -384,13 +407,15 @@
           : startSec > 0 ? `Start ${formatSeconds(startSec)} – Full` : "Full video";
         const transcriptText = item.description || "";
 
-        const row = document.createElement("button");
-        row.type = "button";
-        row.className = `w-full text-left px-4 py-3.5 flex items-start gap-3.5 transition-colors focus:outline-none ${
-          isActive ? "bg-rose-500/10 border-l-4 border-rose-500" : "hover:bg-slate-800/60 border-l-4 border-transparent"
+        const row = document.createElement("div");
+        row.className = `w-full flex items-stretch border-l-4 transition-colors ${
+          isActive ? "bg-rose-500/10 border-rose-500" : "hover:bg-slate-800/60 border-transparent"
         }`;
 
-        row.innerHTML = `
+        const selectButton = document.createElement("button");
+        selectButton.type = "button";
+        selectButton.className = "flex min-w-0 flex-1 items-start gap-3.5 px-4 py-3.5 text-left focus:outline-none";
+        selectButton.innerHTML = `
           <div class="relative flex w-24 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-700/60 bg-slate-800 aspect-video sm:w-28">
             <svg class="h-6 w-6 fill-current text-slate-500" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
             <span class="absolute bottom-1 right-1 rounded bg-black/85 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white">
@@ -408,10 +433,22 @@
           </div>
         `;
 
-        row.addEventListener("click", () => {
+        selectButton.addEventListener("click", () => {
           if (index === currentIndex) replayFromStartTime();
           else loadVideoAtIndex(index, true);
         });
+        row.appendChild(selectButton);
+
+        const collectionPlayerUrl = buildCollectionPlayerUrl(item);
+        if (collectionPlayerUrl) {
+          const collectionLink = document.createElement("a");
+          collectionLink.href = collectionPlayerUrl;
+          collectionLink.title = "Open this video in its collection player";
+          collectionLink.setAttribute("aria-label", "Open this video in its collection player");
+          collectionLink.className = "mr-3 mt-4 inline-flex h-8 w-8 shrink-0 items-center justify-center self-start rounded-lg border border-slate-700 bg-slate-800/80 text-slate-400 transition-colors hover:border-rose-500/50 hover:text-rose-300";
+          collectionLink.innerHTML = '<svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M13 5h6v6m0-6l-8 8M19 14v5H5V5h5"/></svg>';
+          row.appendChild(collectionLink);
+        }
 
         playlistContainer.appendChild(row);
         if (isActive) activeRow = row;
@@ -640,6 +677,7 @@
 
     btnPlayPause.addEventListener("click", togglePlayPause);
     btnReplayStart.addEventListener("click", replayFromStartTime);
+    btnBackFive.addEventListener("click", () => seekBySeconds(-5));
     btnPrev.addEventListener("click", goToPreviousClip);
     btnNext.addEventListener("click", goToNextClip);
     autoAdvanceToggle.addEventListener("click", () => setAutoAdvance(!isAutoAdvanceEnabled()));
