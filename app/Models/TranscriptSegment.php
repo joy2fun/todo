@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 use Laravel\Scout\Searchable;
 
 class TranscriptSegment extends Model
@@ -39,7 +40,17 @@ class TranscriptSegment extends Model
         return [
             'id' => (string) $this->getKey(),
             'text' => $this->text,
+            'video_collection_id' => $this->video?->video_collection_id,
         ];
+    }
+
+    /**
+     * @param  Collection<int, TranscriptSegment>  $models
+     * @return Collection<int, TranscriptSegment>
+     */
+    public function makeSearchableUsing(Collection $models): Collection
+    {
+        return $models->load('video');
     }
 
     public function video(): BelongsTo

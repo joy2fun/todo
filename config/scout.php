@@ -208,6 +208,11 @@ return [
                             'name' => 'text',
                             'type' => 'string',
                         ],
+                        [
+                            'name' => 'video_collection_id',
+                            'type' => 'int32',
+                            'optional' => true,
+                        ],
                     ],
                 ],
                 'search-parameters' => [

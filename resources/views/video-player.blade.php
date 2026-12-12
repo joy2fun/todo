@@ -54,12 +54,13 @@
   @php
     $hasKeyword = $keyword !== '';
     $hasResults = count($params) > 0;
+    $hasSelectedCollections = $selectedCollectionIds !== [];
     $iconButtonClass = 'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition-all active:scale-95 disabled:opacity-40 disabled:pointer-events-none';
   @endphp
 
   <header class="sticky top-0 z-10 border-b border-slate-800/80 bg-slate-900/60 backdrop-blur-md">
     <div class="mx-auto flex h-16 max-w-7xl items-center justify-start px-4 sm:px-6 lg:px-8">
-      <form method="GET" action="{{ route('video-player') }}" class="w-full max-w-2xl">
+      <form method="GET" action="{{ route('video-player') }}" class="relative w-full max-w-2xl">
         <label for="keyword-search" class="sr-only">Search transcripts by keyword</label>
         <div class="relative">
           <svg class="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
@@ -67,7 +68,38 @@
           </svg>
           <input id="keyword-search" type="search" name="keyword" value="{{ $keyword }}"
             placeholder="Search transcripts by keyword..."
-            class="w-full rounded-xl border border-slate-700 bg-slate-800/80 py-2 pl-11 pr-4 text-sm text-white placeholder-slate-500 focus:border-rose-500/60 focus:outline-none focus:ring-2 focus:ring-rose-500/60" />
+            class="w-full rounded-xl border border-slate-700 bg-slate-800/80 py-2 pl-11 pr-32 text-sm text-white placeholder-slate-500 focus:border-rose-500/60 focus:outline-none focus:ring-2 focus:ring-rose-500/60" />
+          <details class="absolute right-2 top-1/2 -translate-y-1/2" @if($hasSelectedCollections) open @endif>
+            <summary class="cursor-pointer list-none rounded-lg border border-slate-700 bg-slate-800/80 px-3 py-1.5 text-xs font-medium text-slate-300 hover:border-rose-500/50 hover:text-white [&::-webkit-details-marker]:hidden">Advanced</summary>
+            <div class="absolute right-0 top-full z-30 mt-2 w-[min(34rem,calc(100vw-2rem))] rounded-2xl border border-slate-700 bg-slate-900 p-4 shadow-2xl shadow-black/60">
+              <fieldset>
+                <legend class="mb-2 flex w-full items-center justify-between gap-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  <span>Collections</span>
+                  @if($collections->isNotEmpty())
+                    <span class="flex items-center gap-1 normal-case tracking-normal">
+                      <button type="button" onclick="setAllCollectionFilters(true)" aria-label="Select all collections" class="rounded-md px-2 py-1 text-[11px] font-medium text-slate-400 hover:bg-slate-800 hover:text-white">Select all</button>
+                      <button type="button" onclick="setAllCollectionFilters(false)" aria-label="Clear selected collections" class="rounded-md px-2 py-1 text-[11px] font-medium text-slate-400 hover:bg-slate-800 hover:text-white">Clear</button>
+                    </span>
+                  @endif
+                </legend>
+                <div class="grid max-h-80 grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
+                  @forelse ($collections as $collection)
+                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-slate-200 hover:bg-slate-800">
+                      <input type="checkbox" name="collections[]" value="{{ $collection->id }}" @checked(in_array($collection->id, $selectedCollectionIds, true)) class="h-4 w-4 shrink-0 rounded border-slate-600 bg-slate-800 text-rose-500 focus:ring-rose-500" />
+                      <span class="truncate">{{ $collection->title }}</span>
+                    </label>
+                  @empty
+                    <p class="text-xs text-slate-500">No collections available.</p>
+                  @endforelse
+                </div>
+              </fieldset>
+              <p class="mt-3 text-xs text-slate-500">No selection searches all collections.</p>
+              <div class="mt-4 flex items-center justify-end gap-2 border-t border-slate-800 pt-3">
+                <a href="{{ route('video-player', ['keyword' => $keyword]) }}" class="rounded-lg px-3 py-1.5 text-xs text-slate-400 hover:text-white">Reset</a>
+                <button type="submit" class="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-500">Apply</button>
+              </div>
+            </div>
+          </details>
         </div>
       </form>
     </div>
@@ -228,6 +260,12 @@
       return String(value ?? "").replace(/[&<>"']/g, (char) => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
       })[char]);
+    }
+
+    function setAllCollectionFilters(checked) {
+      document.querySelectorAll('input[name="collections[]"]').forEach((checkbox) => {
+        checkbox.checked = checked;
+      });
     }
 
     function highlightKeyword(text) {

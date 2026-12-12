@@ -13,27 +13,49 @@ class VideoClipSearchService
     /**
      * Search transcript segments and return video clip player parameters.
      *
+     * @param  array<int, int>  $collectionIds
      * @return array<int, array{url: string, start: float, end: float, title: string, description: string}>
      */
-    public function search(string $keyword): array
+    public function search(string $keyword, array $collectionIds = []): array
     {
         $keyword = trim($keyword);
+        $collectionIds = $this->normalizeCollectionIds($collectionIds);
 
         if ($keyword === '') {
             return [];
         }
 
-        $segmentsFromScout = TranscriptSegment::search('"'. $keyword . '"')
-            ->query(fn (Builder $query): Builder => $query->with('video'))
-            ->get();
+        $usesTypesenseFilter = config('scout.driver') === 'typesense';
+        $searchQuery = $usesTypesenseFilter ? '"'.$keyword.'"' : $keyword;
 
-        // $segmentsFromWords = TranscriptSegment::query()
-        //     ->with('video')
-        //     ->whereIn('id', $this->segmentIdsFromWords($keyword))
-        //     ->get();
+        $filterQuery = function (Builder $query) use ($collectionIds): void {
+            $query->with('video.collection');
+
+            if ($collectionIds !== []) {
+                $query->whereHas('video', fn (Builder $videoQuery): Builder => $videoQuery
+                    ->whereIn('videos.video_collection_id', $collectionIds));
+            }
+        };
+
+        $search = TranscriptSegment::search($searchQuery, $usesTypesenseFilter ? null : $filterQuery);
+
+        if ($usesTypesenseFilter && $collectionIds !== []) {
+            $search->whereIn('video_collection_id', $collectionIds);
+        }
+
+        $segmentsFromScout = $search->query($filterQuery)->get();
+
+        $wordSegmentIds = $this->segmentIdsFromWords($keyword);
+        $segmentsFromWords = collect();
+
+        if ($wordSegmentIds->isNotEmpty()) {
+            $wordQuery = TranscriptSegment::query()->whereIn('id', $wordSegmentIds);
+            $filterQuery($wordQuery);
+            $segmentsFromWords = $wordQuery->get();
+        }
 
         return $segmentsFromScout
-            // ->concat($segmentsFromWords)
+            ->concat($segmentsFromWords)
             ->unique('id')
             ->sortBy([
                 ['video_id', 'asc'],
@@ -46,6 +68,21 @@ class VideoClipSearchService
                 'title' => $segment->video->title,
                 'description' => $segment->text,
             ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @param  array<mixed>  $collectionIds
+     * @return array<int, int>
+     */
+    private function normalizeCollectionIds(array $collectionIds): array
+    {
+        return collect($collectionIds)
+            ->map(fn (mixed $value): int|false => filter_var($value, FILTER_VALIDATE_INT))
+            ->filter(fn (int|false $id): bool => $id !== false && $id > 0)
+            ->unique()
+            ->sort()
             ->values()
             ->all();
     }

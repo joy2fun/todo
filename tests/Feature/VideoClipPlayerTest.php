@@ -6,6 +6,7 @@ use App\Models\TranscriptSegment;
 use App\Models\TranscriptWord;
 use App\Models\User;
 use App\Models\Video;
+use App\Models\VideoCollection;
 use Filament\Facades\Filament;
 use Filament\Navigation\NavigationItem;
 use Filament\Panel;
@@ -120,10 +121,10 @@ class VideoClipPlayerTest extends TestCase
         $this->actingAs($user)
             ->get(route('video-player', ['keyword' => 'searchable']))
             ->assertOk()
-            ->assertSee('Results for', false)
+            ->assertSee('clip(s) for', false)
             ->assertDontSee('class="hidden grid grid-cols-1', false)
             ->assertDontSee('Enter a keyword above to start searching.', false)
-            ->assertDontSee('No clips found for', false);
+            ->assertDontSee('No matching clips', false);
     }
 
     public function test_keyword_is_passed_to_the_client_for_highlighting(): void
@@ -178,8 +179,79 @@ class VideoClipPlayerTest extends TestCase
         $this->actingAs($user)
             ->get(route('video-player', ['keyword' => 'bruno']))
             ->assertOk()
-            ->assertSee('Results for', false)
-            ->assertDontSee('No clips found for', false);
+            ->assertSee('clip(s) for', false)
+            ->assertDontSee('No matching clips', false);
+    }
+
+    public function test_search_covers_all_collections_by_default(): void
+    {
+        /** @var User $user */
+        $user = User::factory()->create();
+        $firstCollection = VideoCollection::factory()->create(['title' => 'First Collection']);
+        $secondCollection = VideoCollection::factory()->create(['title' => 'Second Collection']);
+
+        $firstVideo = $this->createVideoInCollection($firstCollection, 'First video', 'first.mp4');
+        $secondVideo = $this->createVideoInCollection($secondCollection, 'Second video', 'second.mp4');
+
+        $this->createSegment($firstVideo, 'sharedkeyword in the first video');
+        $this->createSegment($secondVideo, 'sharedkeyword in the second video');
+
+        $this->actingAs($user)
+            ->get(route('video-player', ['keyword' => 'sharedkeyword']))
+            ->assertOk()
+            ->assertSee('"title":"First video"', false)
+            ->assertSee('"title":"Second video"', false)
+            ->assertSee('name="collections[]" value="'.$firstCollection->id.'"', false)
+            ->assertSee('name="collections[]" value="'.$secondCollection->id.'"', false)
+            ->assertSee('Select all', false)
+            ->assertSee('Clear', false)
+            ->assertSee('No selection searches all collections.', false);
+    }
+
+    public function test_search_filters_by_selected_collections(): void
+    {
+        /** @var User $user */
+        $user = User::factory()->create();
+        $firstCollection = VideoCollection::factory()->create(['title' => 'First Collection']);
+        $secondCollection = VideoCollection::factory()->create(['title' => 'Second Collection']);
+        $thirdCollection = VideoCollection::factory()->create(['title' => 'Third Collection']);
+
+        $firstVideo = $this->createVideoInCollection($firstCollection, 'First video', 'first.mp4');
+        $secondVideo = $this->createVideoInCollection($secondCollection, 'Second video', 'second.mp4');
+        $thirdVideo = $this->createVideoInCollection($thirdCollection, 'Third video', 'third.mp4');
+
+        $this->createSegment($firstVideo, 'sharedkeyword in the first video');
+        $this->createSegment($secondVideo, 'sharedkeyword in the second video');
+        $this->createSegment($thirdVideo, 'sharedkeyword in the third video');
+
+        $this->actingAs($user)
+            ->get(route('video-player', [
+                'keyword' => 'sharedkeyword',
+                'collections' => [$firstCollection->id, $secondCollection->id],
+            ]))
+            ->assertOk()
+            ->assertSee('"title":"First video"', false)
+            ->assertSee('"title":"Second video"', false)
+            ->assertDontSee('"title":"Third video"', false)
+            ->assertSee('name="collections[]" value="'.$firstCollection->id.'" checked', false)
+            ->assertSee('name="collections[]" value="'.$secondCollection->id.'" checked', false)
+            ->assertSee('name="collections[]" value="'.$thirdCollection->id.'"', false)
+            ->assertDontSee('name="collections[]" value="'.$thirdCollection->id.'" checked', false);
+    }
+
+    public function test_collection_picker_renders_many_collections_in_a_responsive_grid(): void
+    {
+        /** @var User $user */
+        $user = User::factory()->create();
+        $collections = VideoCollection::factory()->count(30)->create();
+
+        $this->actingAs($user)
+            ->get(route('video-player'))
+            ->assertOk()
+            ->assertSee('grid max-h-80 grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2', false)
+            ->assertSee('name="collections[]" value="'.$collections->first()->id.'"', false)
+            ->assertSee('name="collections[]" value="'.$collections->last()->id.'"', false)
+            ->assertSee('function setAllCollectionFilters', false);
     }
 
     public function test_video_clips_navigation_item_links_to_the_player(): void
@@ -189,5 +261,25 @@ class VideoClipPlayerTest extends TestCase
 
         $this->assertNotNull($item);
         $this->assertSame(route('video-player'), $item->getUrl());
+    }
+
+    private function createVideoInCollection(VideoCollection $collection, string $title, string $s3Key): Video
+    {
+        return Video::create([
+            'video_collection_id' => $collection->id,
+            's3_key' => $s3Key,
+            'title' => $title,
+            'duration_ms' => 60_000,
+        ]);
+    }
+
+    private function createSegment(Video $video, string $text): TranscriptSegment
+    {
+        return TranscriptSegment::create([
+            'video_id' => $video->id,
+            'start_ms' => 1_000,
+            'end_ms' => 5_000,
+            'text' => $text,
+        ]);
     }
 }
