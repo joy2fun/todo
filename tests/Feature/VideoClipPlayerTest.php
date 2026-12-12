@@ -150,7 +150,7 @@ class VideoClipPlayerTest extends TestCase
             ->assertSee('const keyword = ', false);
     }
 
-    public function test_player_ui_finds_segments_through_transcript_words(): void
+    public function test_player_ui_does_not_search_transcript_words(): void
     {
         /** @var User $user */
         $user = User::factory()->create();
@@ -179,8 +179,9 @@ class VideoClipPlayerTest extends TestCase
         $this->actingAs($user)
             ->get(route('video-player', ['keyword' => 'bruno']))
             ->assertOk()
-            ->assertSee('clip(s) for', false)
-            ->assertDontSee('No matching clips', false);
+            ->assertSee('No matching clips', false)
+            ->assertDontSee('clip(s) for', false)
+            ->assertSee('const params = [];', false);
     }
 
     public function test_search_covers_all_collections_by_default(): void

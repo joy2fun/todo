@@ -3,10 +3,7 @@
 namespace App\Services;
 
 use App\Models\TranscriptSegment;
-use App\Models\TranscriptWord;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Collection;
-use Illuminate\Support\Str;
 
 class VideoClipSearchService
 {
@@ -43,19 +40,9 @@ class VideoClipSearchService
             $search->whereIn('video_collection_id', $collectionIds);
         }
 
-        $segmentsFromScout = $search->query($filterQuery)->get();
+        $segments = $search->query($filterQuery)->get();
 
-        $wordSegmentIds = $this->segmentIdsFromWords($keyword);
-        $segmentsFromWords = collect();
-
-        if ($wordSegmentIds->isNotEmpty()) {
-            $wordQuery = TranscriptSegment::query()->whereIn('id', $wordSegmentIds);
-            $filterQuery($wordQuery);
-            $segmentsFromWords = $wordQuery->get();
-        }
-
-        return $segmentsFromScout
-            ->concat($segmentsFromWords)
+        return $segments
             ->unique('id')
             ->sortBy([
                 ['video_id', 'asc'],
@@ -85,27 +72,5 @@ class VideoClipSearchService
             ->sort()
             ->values()
             ->all();
-    }
-
-    /**
-     * @return Collection<int, int>
-     */
-    private function segmentIdsFromWords(string $keyword): Collection
-    {
-        $normalizedKeyword = Str::lower(preg_replace('/[^\p{L}\p{N}]+/u', '', $keyword) ?? '');
-
-        return TranscriptWord::query()
-            ->whereNotNull('segment_id')
-            ->where(function (Builder $query) use ($keyword, $normalizedKeyword): void {
-                $query->where('word', 'like', '%'.$this->escapeLike($keyword).'%')
-                    ->orWhere('normalized_word', 'like', '%'.$this->escapeLike($normalizedKeyword).'%');
-            })
-            ->pluck('segment_id')
-            ->unique();
-    }
-
-    private function escapeLike(string $value): string
-    {
-        return addcslashes($value, '%_\\');
     }
 }
