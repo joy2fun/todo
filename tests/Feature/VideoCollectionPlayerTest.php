@@ -108,15 +108,76 @@ class VideoCollectionPlayerTest extends TestCase
             ->assertSee('player.on("timeupdate", () => updateCaptionForTime(player.currentTime()))', false)
             ->assertSee('player.on("seeked", () => updateCaptionForTime(player.currentTime()))', false)
             ->assertSee('function jumpToSegment', false)
-            ->assertSee('jumpToSegment(findNextSegmentIndex(player.currentTime()))', false)
-            ->assertSee('jumpToSegment(findPreviousSegmentIndex(player.currentTime()))', false)
+            ->assertSee('function getControlSegmentIndex', false)
+            ->assertSee('const targetIndex = getControlSegmentIndex(player.currentTime(), segments) + 1;', false)
+            ->assertSee('const targetIndex = getControlSegmentIndex(player.currentTime(), segments) - 1;', false)
             ->assertSee('function findPreviousSegmentIndex', false)
             ->assertSee('return activeIndex > 0 ? activeIndex - 1 : null;', false)
             ->assertDontSee('if (startSec >= time - 0.05) break;', false)
             ->assertSee('const startSec = boundedSegmentIndex === null ? 0 :', false)
             ->assertDontSee('id="auto-advance-toggle"', false)
             ->assertDontSee('handleRangeBoundaryReached', false)
-            ->assertDontSee('setInterval', false);
+            ->assertDontSee('setInterval', false)
+            ->assertDontSee('Between segments', false)
+            ->assertDontSee('>Now playing<', false)
+            ->assertDontSee('Transcript caption', false);
+    }
+
+    public function test_segment_controls_follow_last_active_segment_in_gaps(): void
+    {
+        /** @var User $user */
+        $user = User::factory()->create();
+        $collection = VideoCollection::factory()->create();
+        $video = $this->createVideo($collection, 'Gap video', 'gap-video.mp4');
+        $this->createSegment($video, 1_000, 5_000, 'caption one');
+        $this->createSegment($video, 7_000, 11_000, 'caption two');
+
+        $this->actingAs($user)
+            ->get(route('video-collection-player', $collection))
+            ->assertOk()
+            ->assertSee('let lastActiveSegmentIndex = null;', false)
+            ->assertSee('if (activeIndex !== null) lastActiveSegmentIndex = activeIndex;', false)
+            ->assertSee('if (lastActiveSegmentIndex !== null && lastActiveSegmentIndex < segments.length) return lastActiveSegmentIndex;', false)
+            ->assertSee('lastActiveSegmentIndex = boundedSegmentIndex;', false)
+            ->assertSee('const controlIndex = getControlSegmentIndex(time, segments);', false)
+            ->assertSee('btnPrev.disabled = controlIndex <= 0;', false)
+            ->assertSee('btnNext.disabled = controlIndex >= segments.length - 1;', false)
+            ->assertDontSee('const activeIndex = findActiveSegmentIndex(player.currentTime());', false);
+    }
+
+    public function test_player_auto_plays_next_video_and_supports_fullscreen_and_caption_toggle(): void
+    {
+        /** @var User $user */
+        $user = User::factory()->create();
+        $collection = VideoCollection::factory()->create();
+        $video = $this->createVideo($collection, 'Player video', 'player-video.mp4');
+        $this->createSegment($video, 1_000, 5_000, 'caption one');
+
+        $this->actingAs($user)
+            ->get(route('video-collection-player', $collection))
+            ->assertOk()
+            ->assertSee('loadVideoAtIndex(currentVideoIndex + 1, null, true)', false)
+            ->assertSee('id="btn-fullscreen"', false)
+            ->assertSee('title="Fullscreen"', false)
+            ->assertSee('id="btn-caption-toggle"', false)
+            ->assertSee('id="btn-caption-fullscreen"', false)
+            ->assertSee('id="btn-exit-fullscreen"', false)
+            ->assertSee('function toggleCaptions', false)
+            ->assertSee('function setFullscreen', false)
+            ->assertSee('captionPanel.classList.toggle("hidden", !captionsEnabled || !captionHasActiveSegment)', false)
+            ->assertSee('let captionHasActiveSegment = false;', false)
+            ->assertSee('const hasActiveSegment = activeSegment !== null;', false)
+            ->assertSee('bg-slate-950/50', false)
+            ->assertSee('rgba(2, 6, 23, 0.35)', false)
+            ->assertSee('bottom: 3.25rem;', false)
+            ->assertSee('width: 100%;', false)
+            ->assertSee('height: auto;', false)
+            ->assertSee('padding: 0.5rem 1rem;', false)
+            ->assertSee('font-size: clamp(1.125rem, 2.1vw, 1.875rem);', false)
+            ->assertDontSee('width: min(88vw, 72rem);', false)
+            ->assertDontSee('backdrop-filter: blur(8px)', false)
+            ->assertSee('body.collection-fullscreen #caption-panel', false)
+            ->assertSee('event.key === "Escape" && isFullscreen', false);
     }
 
     public function test_collection_player_shows_an_empty_state_when_the_collection_has_no_videos(): void

@@ -49,6 +49,54 @@
     #video-wrapper .video-js .vjs-menu-button-popup .vjs-menu .vjs-menu-content {
       background-color: rgba(15, 23, 42, 0.95);
     }
+    #fullscreen-actions { position: absolute; right: 1rem; top: 1rem; z-index: 40; gap: 0.5rem; }
+    body.collection-fullscreen { overflow: hidden; }
+    body.collection-fullscreen header,
+    body.collection-fullscreen aside,
+    body.collection-fullscreen #status-banner,
+    body.collection-fullscreen #empty-state,
+    body.collection-fullscreen #control-row { display: none !important; }
+    body.collection-fullscreen main { width: 100vw; max-width: none; height: 100vh; padding: 0; }
+    body.collection-fullscreen #player-grid { display: block; height: 100vh; }
+    body.collection-fullscreen #player-column { width: 100vw; height: 100vh; gap: 0; }
+    body.collection-fullscreen #video-wrapper {
+      width: 100vw;
+      height: 100vh;
+      aspect-ratio: auto;
+      border: 0;
+      border-radius: 0;
+    }
+    body.collection-fullscreen #player-controls {
+      position: fixed;
+      inset: 0;
+      border: 0;
+      border-radius: 0;
+      padding: 0;
+      background: transparent;
+      pointer-events: none;
+    }
+    body.collection-fullscreen #fullscreen-actions { display: flex !important; }
+    body.collection-fullscreen #caption-panel {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 3.25rem;
+      z-index: 30;
+      width: 100%;
+      transform: none;
+      border: 0;
+      border-radius: 0;
+      height: auto;
+      padding: 0.5rem 1rem;
+      background: rgba(2, 6, 23, 0.35);
+      text-align: center;
+      pointer-events: none;
+    }
+    body.collection-fullscreen #active-caption {
+      font-size: clamp(1.125rem, 2.1vw, 1.875rem);
+      line-height: 1.35;
+      text-align: center;
+    }
   </style>
 
   @php
@@ -75,14 +123,14 @@
     </div>
 
     @unless($hasVideos)
-      <div class="rounded-2xl border border-slate-800 bg-slate-900/90 px-6 py-12 text-center shadow-lg">
+      <div id="empty-state" class="rounded-2xl border border-slate-800 bg-slate-900/90 px-6 py-12 text-center shadow-lg">
         <h2 class="text-lg font-semibold text-white">No videos in this collection</h2>
         <p class="mt-1 text-sm text-slate-400">Add videos with transcripts to this collection to use the player.</p>
       </div>
     @endunless
 
-    <div class="{{ $hasVideos ? '' : 'hidden' }} grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-8">
-      <div class="flex flex-col gap-5 lg:sticky lg:top-20 lg:col-span-7 xl:col-span-8">
+    <div id="player-grid" class="{{ $hasVideos ? '' : 'hidden' }} grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-8">
+      <div id="player-column" class="flex flex-col gap-5 lg:sticky lg:top-20 lg:col-span-7 xl:col-span-8">
         <div id="video-wrapper" class="relative aspect-video w-full overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 shadow-2xl shadow-black/60">
           <div id="player-placeholder" class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 text-slate-400">
             <svg class="h-10 w-10 animate-spin text-rose-500" fill="none" viewBox="0 0 24 24" aria-hidden="true">
@@ -95,10 +143,24 @@
           <div id="seek-overlay" class="pointer-events-none absolute inset-0 z-20 flex items-center justify-center opacity-0 transition-opacity duration-150" aria-hidden="true">
             <span id="seek-overlay-label" class="rounded-xl border border-slate-700/70 bg-slate-950/85 px-4 py-2 font-mono text-2xl font-semibold text-white shadow-lg"></span>
           </div>
+          <div id="fullscreen-actions" class="hidden">
+            <button id="btn-caption-fullscreen" type="button" aria-label="Toggle captions" aria-pressed="true" title="Captions: On"
+              class="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-600 bg-slate-900/80 text-rose-300 backdrop-blur hover:bg-slate-800">
+              <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="3" y="5" width="18" height="14" rx="2"/><path stroke-linecap="round" d="M7 10h4M7 14h8M15 10h2"/>
+              </svg>
+            </button>
+            <button id="btn-exit-fullscreen" type="button" aria-label="Exit fullscreen" title="Exit fullscreen"
+              class="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-600 bg-slate-900/80 text-slate-200 backdrop-blur hover:bg-slate-800">
+              <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 4v5H4M15 4v5h5M20 15h-5v5M4 15h5v5"/>
+              </svg>
+            </button>
+          </div>
         </div>
 
-        <div class="rounded-2xl border border-slate-800 bg-slate-900/90 p-4 shadow-lg sm:p-5">
-          <div class="flex flex-wrap items-center justify-center gap-3 sm:justify-between">
+        <div id="player-controls" class="rounded-2xl border border-slate-800 bg-slate-900/90 p-4 shadow-lg sm:p-5">
+          <div id="control-row" class="flex flex-wrap items-center justify-center gap-3 sm:justify-between">
             <div class="flex flex-wrap items-center justify-center gap-2 sm:gap-2.5">
               <button id="btn-prev" type="button" title="Previous segment (P)" aria-label="Previous segment"
                 class="{{ $iconButtonClass }} border-slate-700/70 bg-slate-800 text-slate-200 hover:bg-slate-700">
@@ -126,6 +188,18 @@
                 class="{{ $iconButtonClass }} border-slate-700/70 bg-slate-800 text-slate-200 hover:bg-slate-700">
                 <svg class="h-5 w-5 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
               </button>
+              <button id="btn-caption-toggle" type="button" aria-label="Toggle captions" aria-pressed="true" title="Captions: On"
+                class="{{ $iconButtonClass }} border-rose-500/50 bg-rose-600/20 text-rose-300">
+                <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="3" y="5" width="18" height="14" rx="2"/><path stroke-linecap="round" d="M7 10h4M7 14h8M15 10h2"/>
+                </svg>
+              </button>
+              <button id="btn-fullscreen" type="button" aria-label="Fullscreen" aria-pressed="false" title="Fullscreen"
+                class="{{ $iconButtonClass }} border-slate-700/70 bg-slate-800 text-slate-200 hover:bg-slate-700">
+                <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>
+                </svg>
+              </button>
             </div>
 
             <div class="flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-2 font-mono text-xs text-slate-400">
@@ -136,20 +210,8 @@
             </div>
           </div>
 
-          <div class="mt-4 grid gap-3 border-t border-slate-800/80 pt-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-            <div class="min-w-0">
-              <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Now playing</p>
-              <h3 id="active-video-title" class="truncate text-base font-semibold text-white">Select a video</h3>
-            </div>
-            <div class="flex items-center gap-2">
-              <span id="active-window-badge" class="rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1 font-mono text-xs text-slate-300">No caption</span>
-              <span id="segment-counter" class="rounded-lg bg-rose-500/15 px-2.5 py-1 text-xs font-semibold text-rose-300">&nbsp;</span>
-            </div>
-          </div>
-
-          <div class="mt-3 rounded-xl border border-slate-800 bg-slate-950/70 p-4">
-            <p class="mb-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500">Transcript caption</p>
-            <p id="active-caption" class="min-h-[3.5rem] text-lg leading-relaxed text-slate-100"></p>
+          <div id="caption-panel" class="mt-4 rounded-xl border border-slate-800 bg-slate-950/50 p-4">
+            <p id="active-caption" class="min-h-14 text-lg leading-relaxed text-slate-100"></p>
           </div>
         </div>
       </div>
@@ -179,7 +241,11 @@
     let initialSegmentIndex = null;
     let activeSourceKey = null;
     let lastCaptionSignature = null;
+    let lastActiveSegmentIndex = null;
     let seekOverlayTimer = null;
+    let captionsEnabled = true;
+    let captionHasActiveSegment = false;
+    let isFullscreen = false;
 
     const videoWrapper = document.getElementById("video-wrapper");
     const seekOverlay = document.getElementById("seek-overlay");
@@ -189,14 +255,16 @@
     const btnReplayStart = document.getElementById("btn-replay-start");
     const btnBackFive = document.getElementById("btn-back-5");
     const btnNext = document.getElementById("btn-next");
+    const btnCaptionToggle = document.getElementById("btn-caption-toggle");
+    const btnCaptionFullscreen = document.getElementById("btn-caption-fullscreen");
+    const btnFullscreen = document.getElementById("btn-fullscreen");
+    const btnExitFullscreen = document.getElementById("btn-exit-fullscreen");
     const iconPlay = document.getElementById("icon-play");
     const iconPause = document.getElementById("icon-pause");
     const currentTimeDisplay = document.getElementById("current-time-display");
     const rangeDisplay = document.getElementById("range-display");
     const liveDot = document.getElementById("live-dot");
-    const activeVideoTitle = document.getElementById("active-video-title");
-    const activeWindowBadge = document.getElementById("active-window-badge");
-    const segmentCounter = document.getElementById("segment-counter");
+    const captionPanel = document.getElementById("caption-panel");
     const activeCaption = document.getElementById("active-caption");
     const playlistContainer = document.getElementById("playlist-container");
     const playerPlaceholder = document.getElementById("player-placeholder");
@@ -303,6 +371,18 @@
       return previousIndex;
     }
 
+    function getControlSegmentIndex(time, segments = getSegments()) {
+      const activeIndex = findActiveSegmentIndex(time, segments);
+      if (activeIndex !== null) return activeIndex;
+      if (lastActiveSegmentIndex !== null && lastActiveSegmentIndex < segments.length) return lastActiveSegmentIndex;
+
+      const nextIndex = findNextSegmentIndex(time, segments);
+      if (nextIndex !== null) return nextIndex - 1;
+
+      const previousIndex = findPreviousSegmentIndex(time, segments);
+      return previousIndex ?? -1;
+    }
+
     function showStatusBanner(message) {
       statusMessage.textContent = message;
       statusBanner.classList.remove("hidden");
@@ -332,17 +412,46 @@
       btnPlayPause.setAttribute("aria-label", isPlaying ? "Pause" : "Play");
     }
 
+    function updateCaptionVisibility() {
+      const label = `Captions: ${captionsEnabled ? "On" : "Off"}`;
+      captionPanel.classList.toggle("hidden", !captionsEnabled || !captionHasActiveSegment);
+
+      [btnCaptionToggle, btnCaptionFullscreen].forEach((button) => {
+        button.setAttribute("aria-pressed", String(captionsEnabled));
+        button.title = label;
+        button.classList.toggle("border-rose-500/50", captionsEnabled);
+        button.classList.toggle("bg-rose-600/20", captionsEnabled);
+        button.classList.toggle("text-rose-300", captionsEnabled);
+        button.classList.toggle("border-slate-600", !captionsEnabled);
+        button.classList.toggle("bg-slate-900/80", !captionsEnabled);
+        button.classList.toggle("text-slate-200", !captionsEnabled);
+      });
+    }
+
+    function toggleCaptions() {
+      captionsEnabled = !captionsEnabled;
+      updateCaptionVisibility();
+    }
+
+    function setFullscreen(enabled) {
+      isFullscreen = enabled;
+      document.body.classList.toggle("collection-fullscreen", enabled);
+      btnFullscreen.setAttribute("aria-pressed", String(enabled));
+      btnFullscreen.title = enabled ? "Exit fullscreen" : "Fullscreen";
+      btnExitFullscreen.title = "Exit fullscreen";
+    }
+
     function resetMetadataUI() {
       lastCaptionSignature = null;
+      lastActiveSegmentIndex = null;
       btnReplayStart.title = "Replay from start (R)";
-      activeVideoTitle.textContent = "Select a video";
-      activeWindowBadge.textContent = "No caption";
-      segmentCounter.textContent = "\u00a0";
       activeCaption.textContent = "";
       currentTimeDisplay.textContent = "00:00";
       rangeDisplay.textContent = "00:00 - 00:00";
       btnPrev.disabled = true;
       btnNext.disabled = true;
+      captionHasActiveSegment = false;
+      updateCaptionVisibility();
     }
 
     function updateCaptionForTime(time) {
@@ -359,23 +468,29 @@
       const activeSegment = activeIndex === null ? null : segments[activeIndex];
       const captionText = activeSegment ? (activeSegment.text || "") : "";
       const captionSignature = activeIndex === null ? "none" : `${activeIndex}:${captionText}`;
+      const hasActiveSegment = activeSegment !== null;
+
+      if (activeIndex !== null) lastActiveSegmentIndex = activeIndex;
+      if (hasActiveSegment !== captionHasActiveSegment) {
+        captionHasActiveSegment = hasActiveSegment;
+        updateCaptionVisibility();
+      }
 
       if (captionSignature !== lastCaptionSignature) {
         activeCaption.textContent = captionText;
         lastCaptionSignature = captionSignature;
       }
 
-      const rangeLabel = activeSegment ? formatSegmentRange(activeSegment) : "Between segments";
-      const replayStartSec = activeSegment ? getClipRange(activeSegment).startSec : 0;
+      const rangeLabel = activeSegment ? formatSegmentRange(activeSegment) : "--:-- - --:--";
+      const controlIndex = getControlSegmentIndex(time, segments);
+      const replaySegment = controlIndex >= 0 ? segments[controlIndex] : null;
+      const replayStartSec = replaySegment ? getClipRange(replaySegment).startSec : 0;
 
-      activeVideoTitle.textContent = video.title || `Video ${currentVideoIndex + 1}`;
-      activeWindowBadge.textContent = rangeLabel;
-      segmentCounter.textContent = activeIndex === null ? "\u00a0" : `Segment ${activeIndex + 1} / ${segments.length}`;
       btnReplayStart.title = `Replay from ${formatSeconds(replayStartSec)} (R)`;
       currentTimeDisplay.textContent = formatSeconds(time);
-      rangeDisplay.textContent = activeSegment ? rangeLabel : "00:00 - 00:00";
-      btnPrev.disabled = findPreviousSegmentIndex(time, segments) === null;
-      btnNext.disabled = findNextSegmentIndex(time, segments) === null;
+      rangeDisplay.textContent = rangeLabel;
+      btnPrev.disabled = controlIndex <= 0;
+      btnNext.disabled = controlIndex >= segments.length - 1;
     }
 
     function scrollActiveRowIntoView(row) {
@@ -440,7 +555,7 @@
       scrollActiveRowIntoView(activeRow);
     }
 
-    function loadVideoAtIndex(index, segmentIndex = null) {
+    function loadVideoAtIndex(index, segmentIndex = null, autoPlay = null) {
       if (index < 0 || index >= videos.length) return;
       hideStatusBanner();
 
@@ -450,10 +565,11 @@
         ? null
         : Math.max(0, Math.min(segmentIndex, segments.length - 1));
       const startSec = boundedSegmentIndex === null ? 0 : getClipRange(segments[boundedSegmentIndex]).startSec;
-      const shouldResume = isPlayerReady && player && !player.paused();
+      const shouldResume = autoPlay ?? (isPlayerReady && player && !player.paused());
 
       currentVideoIndex = index;
       lastCaptionSignature = null;
+      lastActiveSegmentIndex = boundedSegmentIndex;
       updateCaptionForTime(startSec);
       renderPlaylist();
 
@@ -484,8 +600,9 @@
 
     function replayFromStartTime() {
       if (!isPlayerReady || !player || videos.length === 0) return;
-      const activeIndex = findActiveSegmentIndex(player.currentTime());
-      const startSec = activeIndex === null ? 0 : getClipRange(getSegments()[activeIndex]).startSec;
+      const segments = getSegments();
+      const controlIndex = getControlSegmentIndex(player.currentTime(), segments);
+      const startSec = controlIndex >= 0 ? getClipRange(segments[controlIndex]).startSec : 0;
       player.currentTime(startSec);
       updateCaptionForTime(startSec);
       playPlayer();
@@ -516,12 +633,16 @@
 
     function goToNextSegment() {
       if (!isPlayerReady || !player) return;
-      jumpToSegment(findNextSegmentIndex(player.currentTime()));
+      const segments = getSegments();
+      const targetIndex = getControlSegmentIndex(player.currentTime(), segments) + 1;
+      if (targetIndex < segments.length) jumpToSegment(targetIndex);
     }
 
     function goToPreviousSegment() {
       if (!isPlayerReady || !player) return;
-      jumpToSegment(findPreviousSegmentIndex(player.currentTime()));
+      const segments = getSegments();
+      const targetIndex = getControlSegmentIndex(player.currentTime(), segments) - 1;
+      if (targetIndex >= 0) jumpToSegment(targetIndex);
     }
 
     function initializePlayer() {
@@ -549,6 +670,9 @@
       player.on("ended", () => {
         updatePlayPauseButton(false);
         updateCaptionForTime(player.currentTime());
+        if (currentVideoIndex < videos.length - 1) {
+          loadVideoAtIndex(currentVideoIndex + 1, null, true);
+        }
       });
       player.on("error", () => {
         const video = getVideo();
@@ -563,7 +687,7 @@
       player.ready(() => {
         isPlayerReady = true;
         playerPlaceholder.classList.add("hidden");
-        if (videos.length > 0) loadVideoAtIndex(initialVideoIndex, initialSegmentIndex);
+        if (videos.length > 0) loadVideoAtIndex(initialVideoIndex, initialSegmentIndex, false);
         else resetMetadataUI();
       });
     }
@@ -587,6 +711,10 @@
     btnBackFive.addEventListener("click", () => seekBySeconds(-5));
     btnPrev.addEventListener("click", goToPreviousSegment);
     btnNext.addEventListener("click", goToNextSegment);
+    btnCaptionToggle.addEventListener("click", toggleCaptions);
+    btnCaptionFullscreen.addEventListener("click", toggleCaptions);
+    btnFullscreen.addEventListener("click", () => setFullscreen(!isFullscreen));
+    btnExitFullscreen.addEventListener("click", () => setFullscreen(false));
 
     videoWrapper.addEventListener("mouseenter", () => {
       if (isPlayerReady && player) player.userActive(true);
@@ -597,6 +725,12 @@
 
     document.addEventListener("keydown", (event) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
+
+      if (event.key === "Escape" && isFullscreen) {
+        event.preventDefault();
+        setFullscreen(false);
+        return;
+      }
 
       const target = event.target instanceof Element ? event.target : null;
       if (target?.closest("input, textarea, select, [contenteditable]")) return;
@@ -622,6 +756,7 @@
     });
 
     findInitialIndices();
+    updateCaptionVisibility();
     updateCaptionForTime(0);
     renderPlaylist();
     initializePlayer();
