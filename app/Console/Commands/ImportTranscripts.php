@@ -61,16 +61,18 @@ class ImportTranscripts extends Command
         $imported = 0;
         $failed = 0;
 
-        foreach ($jsonFiles as $path) {
-            try {
-                $this->importFile($path, $collection, $extension);
-                $imported++;
-                $this->line('  Imported: '.basename($path));
-            } catch (Throwable $exception) {
-                $failed++;
-                $this->error('  Failed: '.basename($path).' - '.$exception->getMessage());
+        TranscriptSegment::withoutSyncingToSearch(function () use ($jsonFiles, $collection, $extension, &$imported, &$failed): void {
+            foreach ($jsonFiles as $path) {
+                try {
+                    $this->importFile($path, $collection, $extension);
+                    $imported++;
+                    $this->line('  Imported: '.basename($path));
+                } catch (Throwable $exception) {
+                    $failed++;
+                    $this->error('  Failed: '.basename($path).' - '.$exception->getMessage());
+                }
             }
-        }
+        });
 
         $this->info("Done. {$imported} imported, {$failed} failed.");
 

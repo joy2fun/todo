@@ -3,6 +3,8 @@
 namespace App\Filament\Resources\VideoCollections\Tables;
 
 use App\Models\VideoCollection;
+use Filament\Actions\Action;
+use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\TextInputColumn;
@@ -40,7 +42,12 @@ class VideoCollectionsTable
                 //
             ])
             ->recordActions([
+                Action::make('play')
+                    ->label('Play')
+                    ->icon('heroicon-o-play')
+                    ->url(fn (VideoCollection $record): string => route('video-collection-player', $record), shouldOpenInNewTab: true),
                 EditAction::make(),
+                DeleteAction::make(),
             ]);
     }
 }

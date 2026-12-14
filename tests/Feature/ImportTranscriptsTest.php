@@ -8,6 +8,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Laravel\Scout\EngineManager;
+use Laravel\Scout\Engines\Engine;
+use Mockery;
 use Tests\TestCase;
 
 class ImportTranscriptsTest extends TestCase
@@ -24,6 +27,23 @@ class ImportTranscriptsTest extends TestCase
         }
 
         parent::tearDown();
+    }
+
+    public function test_it_does_not_sync_transcript_segments_to_the_search_index(): void
+    {
+        $engine = Mockery::mock(Engine::class);
+        $engine->shouldNotReceive('update');
+
+        app(EngineManager::class)->extend('scout-spy', fn (): Engine => $engine);
+        config()->set('scout.driver', 'scout-spy');
+
+        $folder = $this->makeTranscriptFolder('curious-george');
+
+        $this->artisan('app:import-transcripts', ['folder' => $folder])
+            ->expectsOutputToContain('Done. 1 imported, 0 failed.')
+            ->assertSuccessful();
+
+        $this->assertDatabaseCount('transcript_segments', 1);
     }
 
     public function test_it_defaults_collection_fields_from_the_folder_name_and_replaces_the_extension(): void

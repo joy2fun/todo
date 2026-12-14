@@ -59,6 +59,18 @@ class VideoCollectionResourceTest extends TestCase
         );
     }
 
+    public function test_collection_rows_have_a_play_link_to_the_collection_player(): void
+    {
+        $collection = VideoCollection::factory()->create();
+        $playAction = TestAction::make('play')->table($collection);
+
+        Livewire::test(ListVideoCollections::class)
+            ->assertActionExists($playAction)
+            ->assertActionVisible($playAction)
+            ->assertActionHasUrl($playAction, route('video-collection-player', $collection))
+            ->assertActionShouldOpenUrlInNewTab($playAction);
+    }
+
     public function test_collection_path_must_be_unique(): void
     {
         VideoCollection::factory()->create(['path' => 'taken']);
@@ -72,15 +84,26 @@ class VideoCollectionResourceTest extends TestCase
             ->assertHasFormErrors(['path' => 'unique']);
     }
 
-    public function test_delete_actions_are_not_available(): void
+    public function test_delete_actions_are_available(): void
     {
         $collection = VideoCollection::factory()->create();
 
         Livewire::test(EditVideoCollection::class, ['record' => $collection->getKey()])
-            ->assertActionDoesNotExist('delete');
+            ->assertActionExists('delete');
 
         Livewire::test(ListVideoCollections::class)
-            ->assertActionDoesNotExist(TestAction::make('delete')->table()->bulk());
+            ->assertActionExists(TestAction::make('delete')->table($collection));
+    }
+
+    public function test_collection_can_be_deleted_from_the_table(): void
+    {
+        $collection = VideoCollection::factory()->create();
+
+        Livewire::test(ListVideoCollections::class)
+            ->callAction(TestAction::make('delete')->table($collection))
+            ->assertNotified();
+
+        $this->assertDatabaseMissing('video_collections', ['id' => $collection->id]);
     }
 
     public function test_video_navigation_items_are_grouped_together(): void
