@@ -228,4 +228,101 @@ class PlaylistTest extends TestCase
         $this->assertDatabaseCount('playlists', 0);
         $this->assertDatabaseCount('clips', 0);
     }
+
+    public function test_import_clips_action_appends_clips_to_playlist(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $playlist = Playlist::factory()->create();
+        $existingClip = Clip::factory()->create([
+            'playlist_id' => $playlist->id,
+            'video_id' => 'existing01',
+            'title' => 'Existing clip',
+            'sort_order' => 0,
+        ]);
+
+        $livewire = Livewire::test(EditPlaylist::class, ['record' => $playlist->id])
+            ->assertActionExists('importClips')
+            ->callAction('importClips', [
+                'clipsJson' => json_encode([
+                    [
+                        'videoId' => 'KcySTW2rc0o',
+                        'title' => 'Outdoor Education Professional',
+                        'startSeconds' => 42,
+                        'formattedStart' => '0:42',
+                    ],
+                    [
+                        'videoId' => 'FbD8n4J_MuM',
+                        'title' => 'How to Learn Any Skill Twice as Fast',
+                        'startSeconds' => 116,
+                        'formattedStart' => '1:56',
+                    ],
+                ]),
+            ])
+            ->assertHasNoFormErrors()
+            ->assertNotified();
+
+        $this->assertDatabaseHas('clips', [
+            'id' => $existingClip->id,
+            'video_id' => 'existing01',
+            'sort_order' => 0,
+        ]);
+        $this->assertDatabaseHas('clips', [
+            'playlist_id' => $playlist->id,
+            'video_id' => 'KcySTW2rc0o',
+            'title' => 'Outdoor Education Professional',
+            'start' => 42,
+            'sort_order' => 1,
+        ]);
+        $this->assertDatabaseHas('clips', [
+            'playlist_id' => $playlist->id,
+            'video_id' => 'FbD8n4J_MuM',
+            'title' => 'How to Learn Any Skill Twice as Fast',
+            'start' => 116,
+            'sort_order' => 2,
+        ]);
+
+        $clips = $playlist->clips()->get();
+
+        $this->assertSame([
+            'existing01',
+            'KcySTW2rc0o',
+            'FbD8n4J_MuM',
+        ], $clips->pluck('video_id')->all());
+
+        $repeater = $livewire->instance()->getSchemaComponent('form.clips');
+
+        $this->assertCount(3, $repeater->getState());
+    }
+
+    public function test_import_clips_action_rejects_invalid_json(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $playlist = Playlist::factory()->create();
+
+        $invalidPayloads = [
+            'malformed JSON' => 'not json',
+            'empty array' => '[]',
+            'object instead of array' => '{"videoId":"abc","startSeconds":1}',
+            'missing videoId' => '[{"startSeconds":1}]',
+            'negative startSeconds' => '[{"videoId":"abc","startSeconds":-1}]',
+            'title too long' => json_encode([
+                [
+                    'videoId' => 'abc',
+                    'title' => str_repeat('a', 256),
+                    'startSeconds' => 1,
+                ],
+            ]),
+        ];
+
+        foreach ($invalidPayloads as $payload) {
+            Livewire::test(EditPlaylist::class, ['record' => $playlist->id])
+                ->callAction('importClips', ['clipsJson' => $payload])
+                ->assertHasFormErrors(['clipsJson'])
+                ->assertNotNotified();
+        }
+
+        $this->assertDatabaseCount('clips', 0);
+    }
 }
