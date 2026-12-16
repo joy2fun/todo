@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\TranscriptSegment;
 use App\Models\Video;
 use App\Models\VideoCollection;
+use App\Models\VideoSegmentPlaylist;
 use App\Services\VideoClipSearchService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -16,6 +17,7 @@ class VideoClipPlayerController extends Controller
     {
         $keyword = trim($request->string('keyword')->toString());
         $collections = VideoCollection::query()->orderBy('title')->get();
+        $playlistsForSave = VideoSegmentPlaylist::query()->orderBy('title')->get();
         $availableCollectionIds = $collections->modelKeys();
 
         $selectedCollectionIds = collect($request->input('collections', []))
@@ -31,6 +33,9 @@ class VideoClipPlayerController extends Controller
             'params' => $searchService->search($keyword, $selectedCollectionIds),
             'collections' => $collections,
             'selectedCollectionIds' => $selectedCollectionIds,
+            'playlist' => null,
+            'saveSegmentRoute' => route('video-segment-playlists.segments.store'),
+            'playlistsForSave' => $playlistsForSave,
         ]);
     }
 

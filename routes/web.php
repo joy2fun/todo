@@ -3,6 +3,7 @@
 use App\Http\Controllers\EndpointController;
 use App\Http\Controllers\PlaylistController;
 use App\Http\Controllers\VideoClipPlayerController;
+use App\Http\Controllers\VideoSegmentPlaylistController;
 use App\Livewire\TodoDashboard;
 use Filament\Http\Middleware\Authenticate as FilamentAuthenticate;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
@@ -33,6 +34,14 @@ Route::get('/video-clips', [VideoClipPlayerController::class, 'index'])
 
 Route::get('/video-collections/{videoCollection}', [VideoClipPlayerController::class, 'collection'])
     ->name('video-collection-player')
+    ->middleware(FilamentAuthenticate::class);
+
+Route::get('/video-segment-playlists/{videoSegmentPlaylist}/player', [VideoSegmentPlaylistController::class, 'player'])
+    ->name('video-segment-playlists.player')
+    ->middleware(FilamentAuthenticate::class);
+
+Route::post('/video-segment-playlists/segments', [VideoSegmentPlaylistController::class, 'storeSegment'])
+    ->name('video-segment-playlists.segments.store')
     ->middleware(FilamentAuthenticate::class);
 
 Route::any('/echo', function (Request $request) {

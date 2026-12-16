@@ -25,6 +25,12 @@ class PlaylistResource extends Resource
 
     protected static ?int $navigationSort = 2;
 
+    protected static ?string $navigationLabel = 'YouTube Clip Playlists';
+
+    protected static ?string $modelLabel = 'YouTube Clip Playlist';
+
+    protected static ?string $pluralModelLabel = 'YouTube Clip Playlists';
+
     public static function form(Schema $schema): Schema
     {
         return PlaylistForm::configure($schema);

@@ -60,11 +60,21 @@
       'video' => '__VIDEO_ID__',
       'segment' => '__SEGMENT_ID__',
     ]);
+    $isPlaylistMode = isset($playlist) && $playlist !== null;
+    $canSaveActiveSegment = ! $isPlaylistMode && $saveSegmentRoute !== null;
     $iconButtonClass = 'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition-all active:scale-95 disabled:opacity-40 disabled:pointer-events-none';
   @endphp
 
   <header class="sticky top-0 z-10 border-b border-slate-800/80 bg-slate-900/60 backdrop-blur-md">
     <div class="mx-auto flex h-16 max-w-7xl items-center justify-start px-4 sm:px-6 lg:px-8">
+      @if($isPlaylistMode)
+        <div class="min-w-0">
+          <h1 class="truncate text-base font-semibold text-white">{{ $playlist->title }}</h1>
+          @if($playlist->notes)
+            <p class="truncate text-xs text-slate-400">{{ $playlist->notes }}</p>
+          @endif
+        </div>
+      @else
       <form method="GET" action="{{ route('video-player') }}" class="relative w-full max-w-2xl">
         <label for="keyword-search" class="sr-only">Search transcripts by keyword</label>
         <div class="relative">
@@ -107,6 +117,7 @@
           </details>
         </div>
       </form>
+      @endif
     </div>
   </header>
 
@@ -191,6 +202,48 @@
               <span class="text-slate-600">/</span>
               <span id="range-display">00:00 - 00:00</span>
             </div>
+
+            @if($canSaveActiveSegment)
+              <div class="relative">
+                <button id="btn-add-to-playlist" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="add-to-playlist-menu"
+                  title="Add active segment to a video segment playlist"
+                  class="inline-flex h-10 items-center gap-2 rounded-xl border border-rose-500/40 bg-rose-600/15 px-3 text-xs font-semibold text-rose-200 transition-colors hover:bg-rose-600/25">
+                  <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14M5 12h14"/>
+                  </svg>
+                  Add to...
+                  <svg class="h-3 w-3 opacity-70" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/>
+                  </svg>
+                </button>
+
+                <div id="add-to-playlist-menu" class="absolute right-0 top-full z-40 mt-2 hidden w-[min(20rem,calc(100vw-2rem))] rounded-2xl border border-slate-700 bg-slate-900 p-2 shadow-2xl shadow-black/70">
+                  <p class="px-2 pb-1 pt-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Add to playlist</p>
+                  <div class="max-h-56 overflow-y-auto">
+                    @forelse($playlistsForSave as $playlistOption)
+                      <button type="button" data-playlist-id="{{ $playlistOption->id }}"
+                        class="add-to-existing-playlist flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm text-slate-200 transition-colors hover:bg-slate-800">
+                        <svg class="h-4 w-4 shrink-0 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10"/>
+                        </svg>
+                        <span class="truncate">{{ $playlistOption->title }}</span>
+                      </button>
+                    @empty
+                      <p class="px-2 py-2 text-xs text-slate-500">No playlists yet.</p>
+                    @endforelse
+                  </div>
+
+                  <div class="mt-2 border-t border-slate-800 px-2 pb-1 pt-3">
+                    <label for="new-playlist-name" class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-slate-500">New playlist name</label>
+                    <div class="flex gap-2">
+                      <input id="new-playlist-name" type="text" maxlength="255" placeholder="Create a new playlist"
+                        class="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-2 text-sm text-white placeholder-slate-500 focus:border-rose-500 focus:outline-none" />
+                      <button id="btn-add-to-new-playlist" type="button" class="rounded-lg bg-rose-600 px-3 text-xs font-semibold text-white hover:bg-rose-500">Add</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            @endif
           </div>
 
           <div class="mt-4 border-t border-slate-800/80 pt-4">
@@ -219,6 +272,8 @@
     const params = @json($params);
     const keyword = @json($keyword);
     const collectionPlayerUrlTemplate = @json($collectionPlayerUrlTemplate);
+    const saveSegmentUrl = @json($saveSegmentRoute ?? null);
+    const csrfToken = @json(csrf_token());
 
     let player = null;
     let isPlayerReady = false;
@@ -250,6 +305,9 @@
     const playerPlaceholder = document.getElementById("player-placeholder");
     const statusBanner = document.getElementById("status-banner");
     const statusMessage = document.getElementById("status-message");
+    const addToButton = document.getElementById("btn-add-to-playlist");
+    const addToMenu = document.getElementById("add-to-playlist-menu");
+    const newPlaylistNameInput = document.getElementById("new-playlist-name");
 
     function getClipRange(item) {
       if (!item) return { startSec: 0, endSec: null, hasValidEnd: false };
@@ -321,6 +379,81 @@
     function hideStatusBanner() {
       statusBanner.classList.add("hidden");
       statusBanner.classList.remove("flex");
+    }
+
+    function showAddToMenu() {
+      if (!addToMenu || !addToButton) return;
+      addToMenu.classList.remove("hidden");
+      addToButton.setAttribute("aria-expanded", "true");
+      newPlaylistNameInput?.focus();
+    }
+
+    function hideAddToMenu() {
+      if (!addToMenu || !addToButton) return;
+      addToMenu.classList.add("hidden");
+      addToButton.setAttribute("aria-expanded", "false");
+    }
+
+    function toggleAddToMenu() {
+      if (!addToMenu) return;
+      if (addToMenu.classList.contains("hidden")) showAddToMenu();
+      else hideAddToMenu();
+    }
+
+    async function saveSegmentToPlaylist(playlistId = null, newPlaylistTitle = "") {
+      const item = params[currentIndex];
+      if (!item) {
+        showStatusBanner("No active segment is selected.");
+        return;
+      }
+
+      const hasPlaylist = playlistId !== null && Number.isFinite(playlistId);
+      const hasNewPlaylistName = newPlaylistTitle.trim() !== "";
+      if (!hasPlaylist && !hasNewPlaylistName) {
+        showStatusBanner("Choose a playlist or enter a new playlist name.");
+        return;
+      }
+
+      const { startSec, endSec, hasValidEnd } = getClipRange(item);
+      const payload = {
+        playlist_id: hasPlaylist ? playlistId : null,
+        new_playlist_title: hasNewPlaylistName ? newPlaylistTitle.trim() : null,
+        url: item.url,
+        video_id: item.videoId,
+        segment_id: item.segmentId ?? null,
+        video_collection_id: item.collectionId ?? null,
+        start: startSec,
+        end: hasValidEnd ? endSec : null,
+        title: item.title ?? null,
+        description: item.description ?? null,
+      };
+
+      try {
+        hideStatusBanner();
+        const response = await fetch(saveSegmentUrl, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "X-CSRF-TOKEN": csrfToken,
+          },
+          body: JSON.stringify(payload),
+        });
+
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          const errors = data.errors ? Object.values(data.errors).flat() : [];
+          showStatusBanner(errors[0] ?? data.message ?? "Unable to save this segment.");
+          return;
+        }
+
+        hideAddToMenu();
+        if (newPlaylistNameInput) newPlaylistNameInput.value = "";
+        showStatusBanner(`${data.message} Open playlist: ${data.playlist_url}`);
+      } catch (error) {
+        console.error("Unable to save active segment", error);
+        showStatusBanner("Unable to save this segment. Please try again.");
+      }
     }
 
     function showSeekOverlay(seconds) {
@@ -672,6 +805,36 @@
         startProgressMonitor();
         if (params.length > 0) loadVideoAtIndex(0, false);
         else resetMetadataUI();
+      });
+    }
+
+    if (saveSegmentUrl) {
+      addToButton?.addEventListener("click", toggleAddToMenu);
+
+      document.querySelectorAll("[data-playlist-id]").forEach((button) => {
+        button.addEventListener("click", () => {
+          saveSegmentToPlaylist(Number(button.dataset.playlistId));
+        });
+      });
+
+      document.getElementById("btn-add-to-new-playlist")?.addEventListener("click", () => {
+        saveSegmentToPlaylist(null, newPlaylistNameInput?.value ?? "");
+      });
+
+      newPlaylistNameInput?.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter") return;
+        event.preventDefault();
+        saveSegmentToPlaylist(null, newPlaylistNameInput.value);
+      });
+
+      document.addEventListener("click", (event) => {
+        if (!addToButton?.contains(event.target) && !addToMenu?.contains(event.target)) {
+          hideAddToMenu();
+        }
+      });
+
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") hideAddToMenu();
       });
     }
 
