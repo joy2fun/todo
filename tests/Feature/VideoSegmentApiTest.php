@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\FavouriteFile;
 use App\Models\TranscriptSegment;
 use App\Models\Video;
 use App\Models\VideoCollection;
@@ -29,7 +30,7 @@ class VideoSegmentApiTest extends TestCase
             'text' => 'Second caption',
         ]);
 
-        $this->getJson('/api/video-segments?'.http_build_query([
+        $this->getJson('/api/file-details?'.http_build_query([
             'path' => 'shows/curious-george/episode.mp4',
         ]))
             ->assertOk()
@@ -53,30 +54,46 @@ class VideoSegmentApiTest extends TestCase
         $collection = VideoCollection::factory()->create();
         $video = $this->createVideo($collection, 'silent.mp4');
 
-        $this->getJson('/api/video-segments?'.http_build_query(['path' => 'silent.mp4']))
+        $this->getJson('/api/file-details?'.http_build_query(['path' => 'silent.mp4']))
             ->assertOk()
             ->assertExactJson([
                 'path' => 'silent.mp4',
+                'is_favourite' => false,
                 'video_id' => $video->id,
+                'opening_end_ms' => null,
+                'opening_end' => null,
+                'ending_start_ms' => null,
+                'ending_start' => null,
                 'segments' => [],
             ]);
     }
 
     public function test_it_returns_an_empty_list_when_no_video_matches_the_file(): void
     {
-        $this->getJson('/api/video-segments?'.http_build_query(['path' => 'Music/unknown.mp3']))
+        $this->getJson('/api/file-details?'.http_build_query(['path' => 'Music/unknown.mp3']))
             ->assertOk()
             ->assertExactJson([
                 'path' => 'Music/unknown.mp3',
+                'is_favourite' => false,
                 'video_id' => null,
+                'opening_end_ms' => null,
+                'opening_end' => null,
+                'ending_start_ms' => null,
+                'ending_start' => null,
                 'segments' => [],
             ]);
     }
 
     public function test_it_prefers_the_video_in_the_matching_collection_folder(): void
     {
-        $collection = VideoCollection::factory()->create(['path' => 'shows/curious-george']);
-        $otherCollection = VideoCollection::factory()->create(['path' => 'shows/other']);
+        $collection = VideoCollection::factory()->create([
+            'path' => 'shows/curious-george',
+            'opening_end_ms' => 10_000,
+        ]);
+        $otherCollection = VideoCollection::factory()->create([
+            'path' => 'shows/other',
+            'opening_end_ms' => 20_000,
+        ]);
         $matchingVideo = $this->createVideo($collection, 'episode.mp4');
         $otherVideo = $this->createVideo($otherCollection, 'episode.mp4');
 
@@ -93,26 +110,67 @@ class VideoSegmentApiTest extends TestCase
             'text' => 'Wrong caption',
         ]);
 
-        $this->getJson('/api/video-segments?'.http_build_query([
+        $this->getJson('/api/file-details?'.http_build_query([
             'path' => 'shows/curious-george/episode.mp4',
         ]))
             ->assertOk()
             ->assertJsonPath('video_id', $matchingVideo->id)
+            ->assertJsonPath('opening_end_ms', 10_000)
             ->assertJsonCount(1, 'segments')
             ->assertJsonPath('segments.0.text', 'Correct caption');
     }
 
+    public function test_it_includes_opening_and_ending_time_points_for_fast_seeking(): void
+    {
+        $collection = VideoCollection::factory()->create([
+            'path' => 'shows/curious-george',
+            'opening_end_ms' => 15_250,
+            'ending_start_ms' => 1_200_000,
+        ]);
+        $video = $this->createVideo($collection, 'episode.mp4');
+
+        $this->getJson('/api/file-details?'.http_build_query([
+            'path' => 'shows/curious-george/episode.mp4',
+        ]))
+            ->assertOk()
+            ->assertJsonPath('video_id', $video->id)
+            ->assertJsonPath('opening_end_ms', 15_250)
+            ->assertJsonPath('opening_end', 15.25)
+            ->assertJsonPath('ending_start_ms', 1_200_000)
+            ->assertJsonPath('ending_start', 1200);
+    }
+
+    public function test_it_includes_the_favourite_state_of_the_file(): void
+    {
+        $path = 'shows/curious-george/episode.mp4';
+        $collection = VideoCollection::factory()->create(['path' => 'shows/curious-george']);
+        $this->createVideo($collection, 'episode.mp4');
+
+        $this->getJson('/api/file-details?'.http_build_query(['path' => $path]))
+            ->assertOk()
+            ->assertJsonPath('is_favourite', false);
+
+        FavouriteFile::create([
+            'path' => $path,
+            'path_hash' => FavouriteFile::hashPath($path),
+        ]);
+
+        $this->getJson('/api/file-details?'.http_build_query(['path' => $path]))
+            ->assertOk()
+            ->assertJsonPath('is_favourite', true);
+    }
+
     public function test_it_rejects_invalid_paths(): void
     {
-        $this->getJson('/api/video-segments?path=')
+        $this->getJson('/api/file-details?path=')
             ->assertStatus(400)
             ->assertJsonPath('message', 'The path is invalid.');
 
-        $this->getJson('/api/video-segments?path='.rawurlencode('../secret.mp4'))
+        $this->getJson('/api/file-details?path='.rawurlencode('../secret.mp4'))
             ->assertStatus(400)
             ->assertJsonPath('message', 'The path is invalid.');
 
-        $this->getJson('/api/video-segments')
+        $this->getJson('/api/file-details')
             ->assertStatus(422)
             ->assertJsonValidationErrors('path');
     }

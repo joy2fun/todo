@@ -15,7 +15,17 @@ class VideoCollection extends Model
     protected $fillable = [
         'title',
         'path',
+        'opening_end_ms',
+        'ending_start_ms',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'opening_end_ms' => 'integer',
+            'ending_start_ms' => 'integer',
+        ];
+    }
 
     public function videos(): HasMany
     {

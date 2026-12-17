@@ -132,24 +132,32 @@ class FileBrowserController extends Controller
         ]);
     }
 
-    public function captions(Request $request): JsonResponse
+    public function details(Request $request): JsonResponse
     {
         $path = $this->validatedFilePath($request);
 
         $folder = $this->folderOf($path);
         $videos = Video::query()
             ->where('s3_key', basename($path))
-            ->with(['segments' => function (HasMany $query): void {
+            ->with(['collection', 'segments' => function (HasMany $query): void {
                 $query->orderBy('start_ms')->orderBy('id');
             }])
             ->get();
 
         $video = $videos->first(fn (Video $candidate): bool => trim($candidate->collection?->path ?? '', '/') === $folder)
             ?? $videos->first();
+        $collection = $video?->collection;
 
         return response()->json([
             'path' => $path,
+            'is_favourite' => FavouriteFile::query()
+                ->where('path_hash', FavouriteFile::hashPath($path))
+                ->exists(),
             'video_id' => $video?->id,
+            'opening_end_ms' => $collection?->opening_end_ms,
+            'opening_end' => $this->secondsFromMilliseconds($collection?->opening_end_ms),
+            'ending_start_ms' => $collection?->ending_start_ms,
+            'ending_start' => $this->secondsFromMilliseconds($collection?->ending_start_ms),
             'segments' => $video?->segments
                 ->map(fn (TranscriptSegment $segment): array => [
                     'id' => $segment->id,
@@ -288,6 +296,11 @@ class FileBrowserController extends Controller
         $position = strrpos($path, '/');
 
         return $position === false ? '' : substr($path, 0, $position);
+    }
+
+    private function secondsFromMilliseconds(?int $milliseconds): ?float
+    {
+        return $milliseconds === null ? null : round($milliseconds / 1000, 3);
     }
 
     private function isVisibleEntry(StorageAttributes $item): bool

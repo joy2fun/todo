@@ -29,6 +29,27 @@ class VideoCollectionResourceTest extends TestCase
         $this->actingAs(User::factory()->create());
     }
 
+    public function test_collection_can_store_opening_end_and_ending_start_time_points(): void
+    {
+        $collection = VideoCollection::factory()->create([
+            'opening_end_ms' => 15_000,
+            'ending_start_ms' => 1_200_000,
+        ]);
+
+        $this->assertDatabaseHas('video_collections', [
+            'id' => $collection->id,
+            'opening_end_ms' => 15_000,
+            'ending_start_ms' => 1_200_000,
+        ]);
+        $this->assertEquals(15_000, $collection->fresh()->opening_end_ms);
+        $this->assertEquals(1_200_000, $collection->fresh()->ending_start_ms);
+
+        $withoutTimePoints = VideoCollection::factory()->create();
+
+        $this->assertNull($withoutTimePoints->fresh()->opening_end_ms);
+        $this->assertNull($withoutTimePoints->fresh()->ending_start_ms);
+    }
+
     public function test_collection_rows_can_be_edited_inline(): void
     {
         $collection = VideoCollection::factory()->create([

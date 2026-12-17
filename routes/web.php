@@ -22,6 +22,15 @@ use Symfony\Component\HttpFoundation\Response;
 //     return view('welcome');
 // });
 
+$statelessMiddleware = [
+    EncryptCookies::class,
+    AddQueuedCookiesToResponse::class,
+    StartSession::class,
+    ShareErrorsFromSession::class,
+    PreventRequestForgery::class,
+    SubstituteBindings::class,
+];
+
 Route::get('/', TodoDashboard::class)
     ->name('todos')
     ->middleware('auth');
@@ -52,92 +61,18 @@ Route::any('/echo', function (Request $request) {
     ]);
 
     return response('', Response::HTTP_NO_CONTENT);
-})->withoutMiddleware([
-    EncryptCookies::class,
-    AddQueuedCookiesToResponse::class,
-    StartSession::class,
-    ShareErrorsFromSession::class,
-    PreventRequestForgery::class,
-    SubstituteBindings::class,
-]);
+})->withoutMiddleware($statelessMiddleware);
 
-Route::get('/api/files', [FileBrowserController::class, 'index'])
-    ->withoutMiddleware([
-        EncryptCookies::class,
-        AddQueuedCookiesToResponse::class,
-        StartSession::class,
-        ShareErrorsFromSession::class,
-        PreventRequestForgery::class,
-        SubstituteBindings::class,
-    ]);
-
-Route::get('/api/files/favourites', [FileBrowserController::class, 'favourites'])
-    ->withoutMiddleware([
-        EncryptCookies::class,
-        AddQueuedCookiesToResponse::class,
-        StartSession::class,
-        ShareErrorsFromSession::class,
-        PreventRequestForgery::class,
-        SubstituteBindings::class,
-    ]);
-
-Route::post('/api/files/favourite', [FileBrowserController::class, 'favourite'])
-    ->withoutMiddleware([
-        EncryptCookies::class,
-        AddQueuedCookiesToResponse::class,
-        StartSession::class,
-        ShareErrorsFromSession::class,
-        PreventRequestForgery::class,
-        SubstituteBindings::class,
-    ]);
-
-Route::get('/api/video-segments', [FileBrowserController::class, 'captions'])
-    ->withoutMiddleware([
-        EncryptCookies::class,
-        AddQueuedCookiesToResponse::class,
-        StartSession::class,
-        ShareErrorsFromSession::class,
-        PreventRequestForgery::class,
-        SubstituteBindings::class,
-    ]);
-
-Route::post('/api/playback-history', [FileBrowserController::class, 'addToHistory'])
-    ->withoutMiddleware([
-        EncryptCookies::class,
-        AddQueuedCookiesToResponse::class,
-        StartSession::class,
-        ShareErrorsFromSession::class,
-        PreventRequestForgery::class,
-        SubstituteBindings::class,
-    ]);
-
-Route::delete('/api/playback-history', [FileBrowserController::class, 'removeFromHistory'])
-    ->withoutMiddleware([
-        EncryptCookies::class,
-        AddQueuedCookiesToResponse::class,
-        StartSession::class,
-        ShareErrorsFromSession::class,
-        PreventRequestForgery::class,
-        SubstituteBindings::class,
-    ]);
-
-Route::get('/api/playback-history', [FileBrowserController::class, 'history'])
-    ->withoutMiddleware([
-        EncryptCookies::class,
-        AddQueuedCookiesToResponse::class,
-        StartSession::class,
-        ShareErrorsFromSession::class,
-        PreventRequestForgery::class,
-        SubstituteBindings::class,
-    ]);
+Route::prefix('api')->withoutMiddleware($statelessMiddleware)->group(function () {
+    Route::get('/files', [FileBrowserController::class, 'index']);
+    Route::get('/files/favourites', [FileBrowserController::class, 'favourites']);
+    Route::post('/files/favourite', [FileBrowserController::class, 'favourite']);
+    Route::get('/file-details', [FileBrowserController::class, 'details']);
+    Route::post('/playback-history', [FileBrowserController::class, 'addToHistory']);
+    Route::delete('/playback-history', [FileBrowserController::class, 'removeFromHistory']);
+    Route::get('/playback-history', [FileBrowserController::class, 'history']);
+});
 
 Route::any('/{endpointPath}', EndpointController::class)
     ->where('endpointPath', '.*')
-    ->withoutMiddleware([
-        EncryptCookies::class,
-        AddQueuedCookiesToResponse::class,
-        StartSession::class,
-        ShareErrorsFromSession::class,
-        PreventRequestForgery::class,
-        SubstituteBindings::class,
-    ]);
+    ->withoutMiddleware($statelessMiddleware);
