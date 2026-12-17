@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\FavouriteFile;
+use App\Models\PlaybackHistory;
 use App\Models\TranscriptSegment;
 use App\Models\Video;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -107,16 +108,10 @@ class FileBrowserController extends Controller
 
     public function favourite(Request $request): JsonResponse
     {
+        $path = $this->validatedFilePath($request);
         $validated = $request->validate([
-            'path' => ['present', 'nullable', 'string', 'max:2048'],
             'is_favourite' => ['sometimes', 'boolean'],
         ]);
-
-        $path = $this->normalizePath($validated['path'] ?? '');
-
-        if ($path === null || $path === '') {
-            abort(Response::HTTP_BAD_REQUEST, 'The path is invalid.');
-        }
 
         $isFavourite = (bool) ($validated['is_favourite'] ?? true);
         $hash = FavouriteFile::hashPath($path);
@@ -139,15 +134,7 @@ class FileBrowserController extends Controller
 
     public function captions(Request $request): JsonResponse
     {
-        $validated = $request->validate([
-            'path' => ['present', 'nullable', 'string', 'max:2048'],
-        ]);
-
-        $path = $this->normalizePath($validated['path'] ?? '');
-
-        if ($path === null || $path === '') {
-            abort(Response::HTTP_BAD_REQUEST, 'The path is invalid.');
-        }
+        $path = $this->validatedFilePath($request);
 
         $folder = $this->folderOf($path);
         $videos = Video::query()
@@ -174,6 +161,93 @@ class FileBrowserController extends Controller
                 ])
                 ->all() ?? [],
         ]);
+    }
+
+    public function addToHistory(Request $request): JsonResponse
+    {
+        $path = $this->validatedFilePath($request);
+
+        if (! Storage::disk('public')->fileExists($path)) {
+            abort(Response::HTTP_NOT_FOUND, 'File not found.');
+        }
+
+        $usedAt = now();
+
+        PlaybackHistory::query()->updateOrCreate(
+            ['path_hash' => PlaybackHistory::hashPath($path)],
+            ['path' => $path, 'used_at' => $usedAt],
+        );
+
+        return response()->json([
+            'path' => $path,
+            'used_at' => $usedAt->getTimestamp(),
+        ]);
+    }
+
+    public function removeFromHistory(Request $request): JsonResponse
+    {
+        $path = $this->validatedFilePath($request);
+
+        PlaybackHistory::query()
+            ->where('path_hash', PlaybackHistory::hashPath($path))
+            ->delete();
+
+        return response()->json([
+            'path' => $path,
+            'removed' => true,
+        ]);
+    }
+
+    public function history(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'limit' => ['sometimes', 'integer', 'min:1', 'max:500'],
+            'offset' => ['sometimes', 'integer', 'min:0'],
+        ]);
+
+        $limit = (int) ($validated['limit'] ?? 100);
+        $offset = (int) ($validated['offset'] ?? 0);
+
+        $disk = Storage::disk('public');
+
+        $entries = PlaybackHistory::query()
+            ->orderByDesc('used_at')
+            ->orderByDesc('id')
+            ->get()
+            ->map(function (PlaybackHistory $history) use ($disk): ?array {
+                if (! $disk->fileExists($history->path)) {
+                    return null;
+                }
+
+                $entry = $this->fileEntryFromPath($history->path, $disk);
+                $entry['used_at'] = $history->used_at?->getTimestamp() ?? 0;
+
+                return $entry;
+            })
+            ->filter()
+            ->values();
+
+        $total = $entries->count();
+        $page = $this->attachFavouriteStates($entries->slice($offset, $limit)->values()->all());
+
+        return response()->json(['entries' => $page])
+            ->header('X-Total-Count', (string) $total)
+            ->header('X-Has-More', $offset + count($page) < $total ? 'true' : 'false');
+    }
+
+    private function validatedFilePath(Request $request): string
+    {
+        $validated = $request->validate([
+            'path' => ['present', 'nullable', 'string', 'max:2048'],
+        ]);
+
+        $path = $this->normalizePath($validated['path'] ?? '');
+
+        if ($path === null || $path === '') {
+            abort(Response::HTTP_BAD_REQUEST, 'The path is invalid.');
+        }
+
+        return $path;
     }
 
     /**

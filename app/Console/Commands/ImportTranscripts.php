@@ -15,8 +15,8 @@ use Illuminate\Support\Str;
 use JsonException;
 use Throwable;
 
-#[Signature('app:import-transcripts {folder : Directory containing transcript JSON files} {--title= : Collection title, defaults to the folder name} {--path= : Collection server path, defaults to the folder name} {--extension=mp4 : Extension used for imported video keys, e.g. mp4 or webm}')]
-#[Description('Batch import transcript JSON files into videos, segments, and words')]
+#[Signature('app:import-transcripts {folder : Directory containing transcript JSON files} {--title= : Collection title, defaults to the folder name} {--path= : Collection server path, defaults to the folder name} {--extension=mp4 : Extension used for imported video keys, e.g. mp4 or webm} {--word : Import individual transcript words}')]
+#[Description('Batch import transcript JSON files into videos and segments, optionally importing words')]
 class ImportTranscripts extends Command
 {
     private const MIN_CONFIDENCE = 0.8;
@@ -44,6 +44,7 @@ class ImportTranscripts extends Command
         $collectionPath = (string) ($this->option('path') ?: $defaultName);
         $extensionOption = (string) ($this->option('extension') ?? 'mp4');
         $extension = str_starts_with($extensionOption, '.') ? substr($extensionOption, 1) : $extensionOption;
+        $importWords = (bool) $this->option('word');
 
         if (preg_match('/^[a-zA-Z0-9]+$/', $extension) !== 1) {
             $this->error("Invalid extension: {$extensionOption}");
@@ -61,10 +62,10 @@ class ImportTranscripts extends Command
         $imported = 0;
         $failed = 0;
 
-        TranscriptSegment::withoutSyncingToSearch(function () use ($jsonFiles, $collection, $extension, &$imported, &$failed): void {
+        TranscriptSegment::withoutSyncingToSearch(function () use ($jsonFiles, $collection, $extension, $importWords, &$imported, &$failed): void {
             foreach ($jsonFiles as $path) {
                 try {
-                    $this->importFile($path, $collection, $extension);
+                    $this->importFile($path, $collection, $extension, $importWords);
                     $imported++;
                     $this->line('  Imported: '.basename($path));
                 } catch (Throwable $exception) {
@@ -79,7 +80,7 @@ class ImportTranscripts extends Command
         return $failed > 0 ? self::FAILURE : self::SUCCESS;
     }
 
-    private function importFile(string $path, VideoCollection $collection, string $extension): void
+    private function importFile(string $path, VideoCollection $collection, string $extension, bool $importWords): void
     {
         try {
             $data = json_decode(File::get($path), true, 512, JSON_THROW_ON_ERROR);
@@ -91,13 +92,17 @@ class ImportTranscripts extends Command
             throw new \RuntimeException('Expected a JSON object.');
         }
 
-        foreach (['fileName', 'durationMs', 'wordTimestamps'] as $key) {
+        $requiredKeys = $importWords
+            ? ['fileName', 'durationMs', 'wordTimestamps']
+            : ['fileName', 'durationMs'];
+
+        foreach ($requiredKeys as $key) {
             if (! array_key_exists($key, $data)) {
                 throw new \RuntimeException("Missing required key: {$key}");
             }
         }
 
-        DB::transaction(function () use ($data, $collection, $extension): void {
+        DB::transaction(function () use ($data, $collection, $extension, $importWords): void {
             $video = Video::create([
                 'video_collection_id' => $collection->id,
                 's3_key' => $this->replaceExtension($data['fileName'], $extension),
@@ -124,29 +129,31 @@ class ImportTranscripts extends Command
                 }
             }
 
-            foreach ($data['wordTimestamps'] as $index => $timestamp) {
-                if (($timestamp['confidence'] ?? 1.0) < self::MIN_CONFIDENCE) {
-                    continue;
-                }
-
-                $segmentId = null;
-
-                foreach ($segmentRanges as $range) {
-                    if ($index >= $range['start'] && $index < $range['end']) {
-                        $segmentId = $range['id'];
-
-                        break;
+            if ($importWords) {
+                foreach ($data['wordTimestamps'] as $index => $timestamp) {
+                    if (($timestamp['confidence'] ?? 1.0) < self::MIN_CONFIDENCE) {
+                        continue;
                     }
-                }
 
-                TranscriptWord::create([
-                    'video_id' => $video->id,
-                    'segment_id' => $segmentId,
-                    'word' => $timestamp['word'],
-                    'normalized_word' => $this->normalizeWord($timestamp['word']),
-                    'start_ms' => $timestamp['startMs'],
-                    'end_ms' => $timestamp['endMs'],
-                ]);
+                    $segmentId = null;
+
+                    foreach ($segmentRanges as $range) {
+                        if ($index >= $range['start'] && $index < $range['end']) {
+                            $segmentId = $range['id'];
+
+                            break;
+                        }
+                    }
+
+                    TranscriptWord::create([
+                        'video_id' => $video->id,
+                        'segment_id' => $segmentId,
+                        'word' => $timestamp['word'],
+                        'normalized_word' => $this->normalizeWord($timestamp['word']),
+                        'start_ms' => $timestamp['startMs'],
+                        'end_ms' => $timestamp['endMs'],
+                    ]);
+                }
             }
         });
     }

@@ -101,6 +101,36 @@ Route::get('/api/video-segments', [FileBrowserController::class, 'captions'])
         SubstituteBindings::class,
     ]);
 
+Route::post('/api/playback-history', [FileBrowserController::class, 'addToHistory'])
+    ->withoutMiddleware([
+        EncryptCookies::class,
+        AddQueuedCookiesToResponse::class,
+        StartSession::class,
+        ShareErrorsFromSession::class,
+        PreventRequestForgery::class,
+        SubstituteBindings::class,
+    ]);
+
+Route::delete('/api/playback-history', [FileBrowserController::class, 'removeFromHistory'])
+    ->withoutMiddleware([
+        EncryptCookies::class,
+        AddQueuedCookiesToResponse::class,
+        StartSession::class,
+        ShareErrorsFromSession::class,
+        PreventRequestForgery::class,
+        SubstituteBindings::class,
+    ]);
+
+Route::get('/api/playback-history', [FileBrowserController::class, 'history'])
+    ->withoutMiddleware([
+        EncryptCookies::class,
+        AddQueuedCookiesToResponse::class,
+        StartSession::class,
+        ShareErrorsFromSession::class,
+        PreventRequestForgery::class,
+        SubstituteBindings::class,
+    ]);
+
 Route::any('/{endpointPath}', EndpointController::class)
     ->where('endpointPath', '.*')
     ->withoutMiddleware([

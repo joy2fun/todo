@@ -71,8 +71,34 @@ class ImportTranscriptsTest extends TestCase
             Storage::disk('public')->url('curious-george/cgS01E01 Test.mp4'),
             $video->url,
         );
-        $this->assertSame('Hello', $video->words->sole()->word);
+        $this->assertTrue($video->words->isEmpty());
         $this->assertSame('Hello', $video->segments->sole()->text);
+    }
+
+    public function test_it_imports_words_when_the_word_option_is_provided(): void
+    {
+        $folder = $this->makeTranscriptFolder('curious-george');
+
+        $this->artisan('app:import-transcripts', [
+            'folder' => $folder,
+            '--word' => true,
+        ])->expectsOutputToContain('Done. 1 imported, 0 failed.')
+            ->assertSuccessful();
+
+        $this->assertDatabaseCount('transcript_words', 1);
+        $this->assertSame('Hello', Video::sole()->words->sole()->word);
+    }
+
+    public function test_it_imports_transcripts_without_word_timestamps_when_words_are_skipped(): void
+    {
+        $folder = $this->makeTranscriptFolder('curious-george', includeWordTimestamps: false);
+
+        $this->artisan('app:import-transcripts', ['folder' => $folder])
+            ->expectsOutputToContain('Done. 1 imported, 0 failed.')
+            ->assertSuccessful();
+
+        $this->assertDatabaseCount('transcript_segments', 1);
+        $this->assertDatabaseCount('transcript_words', 0);
     }
 
     public function test_collection_options_override_folder_defaults_and_reuse_a_collection_by_path(): void
@@ -132,13 +158,13 @@ class ImportTranscriptsTest extends TestCase
         $this->assertDatabaseCount('video_collections', 0);
     }
 
-    private function makeTranscriptFolder(string $name): string
+    private function makeTranscriptFolder(string $name, bool $includeWordTimestamps = true): string
     {
         $folder = sys_get_temp_dir().'/transcripts-'.Str::random(10).'/'.$name;
         File::makeDirectory($folder, 0755, true);
         $this->folders[] = dirname($folder);
 
-        File::put($folder.'/episode.json', json_encode([
+        $transcript = [
             'fileName' => 'cgS01E01 Test.m4a',
             'durationMs' => 1000,
             'transcriptSegments' => [[
@@ -147,11 +173,16 @@ class ImportTranscriptsTest extends TestCase
                 'text' => 'Hello',
                 'wordRange' => ['startIndex' => 0, 'endIndexExclusive' => 1],
             ]],
-            'wordTimestamps' => [
+        ];
+
+        if ($includeWordTimestamps) {
+            $transcript['wordTimestamps'] = [
                 ['word' => 'Hello', 'startMs' => 0, 'endMs' => 100, 'confidence' => 0.95],
                 ['word' => 'ignored', 'startMs' => 100, 'endMs' => 200, 'confidence' => 0.5],
-            ],
-        ], JSON_THROW_ON_ERROR));
+            ];
+        }
+
+        File::put($folder.'/episode.json', json_encode($transcript, JSON_THROW_ON_ERROR));
 
         return $folder;
     }
