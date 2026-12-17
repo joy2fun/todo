@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\EndpointController;
+use App\Http\Controllers\FileBrowserController;
 use App\Http\Controllers\PlaylistController;
 use App\Http\Controllers\VideoClipPlayerController;
 use App\Http\Controllers\VideoSegmentPlaylistController;
@@ -59,6 +60,46 @@ Route::any('/echo', function (Request $request) {
     PreventRequestForgery::class,
     SubstituteBindings::class,
 ]);
+
+Route::get('/api/files', [FileBrowserController::class, 'index'])
+    ->withoutMiddleware([
+        EncryptCookies::class,
+        AddQueuedCookiesToResponse::class,
+        StartSession::class,
+        ShareErrorsFromSession::class,
+        PreventRequestForgery::class,
+        SubstituteBindings::class,
+    ]);
+
+Route::get('/api/files/favourites', [FileBrowserController::class, 'favourites'])
+    ->withoutMiddleware([
+        EncryptCookies::class,
+        AddQueuedCookiesToResponse::class,
+        StartSession::class,
+        ShareErrorsFromSession::class,
+        PreventRequestForgery::class,
+        SubstituteBindings::class,
+    ]);
+
+Route::post('/api/files/favourite', [FileBrowserController::class, 'favourite'])
+    ->withoutMiddleware([
+        EncryptCookies::class,
+        AddQueuedCookiesToResponse::class,
+        StartSession::class,
+        ShareErrorsFromSession::class,
+        PreventRequestForgery::class,
+        SubstituteBindings::class,
+    ]);
+
+Route::get('/api/video-segments', [FileBrowserController::class, 'captions'])
+    ->withoutMiddleware([
+        EncryptCookies::class,
+        AddQueuedCookiesToResponse::class,
+        StartSession::class,
+        ShareErrorsFromSession::class,
+        PreventRequestForgery::class,
+        SubstituteBindings::class,
+    ]);
 
 Route::any('/{endpointPath}', EndpointController::class)
     ->where('endpointPath', '.*')
