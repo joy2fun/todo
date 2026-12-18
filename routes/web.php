@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\EndpointController;
+use App\Http\Controllers\ExplainController;
 use App\Http\Controllers\FileBrowserController;
 use App\Http\Controllers\PlaylistController;
 use App\Http\Controllers\VideoClipPlayerController;
@@ -68,6 +69,7 @@ Route::prefix('api')->withoutMiddleware($statelessMiddleware)->group(function ()
     Route::get('/files/favourites', [FileBrowserController::class, 'favourites']);
     Route::post('/files/favourite', [FileBrowserController::class, 'favourite']);
     Route::get('/file-details', [FileBrowserController::class, 'details']);
+    Route::post('/explain', ExplainController::class);
     Route::post('/playback-history', [FileBrowserController::class, 'addToHistory']);
     Route::delete('/playback-history', [FileBrowserController::class, 'removeFromHistory']);
     Route::get('/playback-history', [FileBrowserController::class, 'history']);

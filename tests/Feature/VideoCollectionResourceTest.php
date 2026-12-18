@@ -80,6 +80,40 @@ class VideoCollectionResourceTest extends TestCase
         );
     }
 
+    public function test_collection_time_points_can_be_edited_inline(): void
+    {
+        $collection = VideoCollection::factory()->create([
+            'opening_end_ms' => 10_000,
+            'ending_start_ms' => 50_000,
+        ]);
+
+        Livewire::test(ListVideoCollections::class)
+            ->assertSee('w-20', false)
+            ->call('updateTableColumnState', 'opening_end_ms', (string) $collection->id, '15000')
+            ->call('updateTableColumnState', 'ending_start_ms', (string) $collection->id, '120000')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('video_collections', [
+            'id' => $collection->id,
+            'opening_end_ms' => 15_000,
+            'ending_start_ms' => 120_000,
+        ]);
+    }
+
+    public function test_collection_time_points_reject_negative_values(): void
+    {
+        $collection = VideoCollection::factory()->create();
+
+        Livewire::test(ListVideoCollections::class)
+            ->call('updateTableColumnState', 'opening_end_ms', (string) $collection->id, '-1')
+            ->assertReturned(fn (mixed $result): bool => is_array($result) && isset($result['error']));
+
+        $this->assertDatabaseHas('video_collections', [
+            'id' => $collection->id,
+            'opening_end_ms' => null,
+        ]);
+    }
+
     public function test_collection_rows_have_a_play_link_to_the_collection_player(): void
     {
         $collection = VideoCollection::factory()->create();

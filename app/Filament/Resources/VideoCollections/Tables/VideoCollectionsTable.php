@@ -26,6 +26,22 @@ class VideoCollectionsTable
                         'max:255',
                         Rule::unique('video_collections', 'path')->ignore($record->getKey()),
                     ]),
+                TextInputColumn::make('opening_end_ms')
+                    ->label('Opening end (ms)')
+                    ->type('number')
+                    ->inputMode('numeric')
+                    ->step('1')
+                    ->rules(['nullable', 'integer', 'min:0'])
+                    ->width('7rem')
+                    ->extraInputAttributes(['class' => 'w-20']),
+                TextInputColumn::make('ending_start_ms')
+                    ->label('Ending start (ms)')
+                    ->type('number')
+                    ->inputMode('numeric')
+                    ->step('1')
+                    ->rules(['nullable', 'integer', 'min:0'])
+                    ->width('7rem')
+                    ->extraInputAttributes(['class' => 'w-20']),
                 TextColumn::make('videos_count')
                     ->label('Videos')
                     ->counts('videos'),
