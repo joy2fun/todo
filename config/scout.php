@@ -207,6 +207,7 @@ return [
                         [
                             'name' => 'text',
                             'type' => 'string',
+                            'stem' => true,
                         ],
                         [
                             'name' => 'video_collection_id',

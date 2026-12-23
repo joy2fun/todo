@@ -99,4 +99,13 @@ class TranscriptSegmentSearchTest extends TestCase
         $this->assertSame('"curious"', $capturedBuilder->query);
         $this->assertSame([2, 3, 4], $capturedBuilder->whereIns['video_collection_id']);
     }
+
+    public function test_typesense_text_field_enables_stemming(): void
+    {
+        $fields = config('scout.typesense.model-settings.'.TranscriptSegment::class.'.collection-schema.fields');
+        $textField = collect($fields)->firstWhere('name', 'text');
+
+        $this->assertSame('string', $textField['type']);
+        $this->assertTrue($textField['stem']);
+    }
 }
